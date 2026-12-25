@@ -1,8 +1,9 @@
-import { World, LEN } from './world.js?v=3';
-import { COLORS, NAMES, FX, button, drawView } from './draw.js?v=3';
-import { Net, cleanCode } from './net.js?v=3';
-import { VERSION, log, report, runTests } from './diag.js?v=3';
-import { sfx, unlock, mute, isMuted } from './sound.js?v=3';
+import { World, LEN } from './world.js?v=4';
+import { COLORS, NAMES, FX, button, drawView } from './draw.js?v=4';
+import { Net, cleanCode } from './net.js?v=4';
+import { VERSION, log, report, runTests } from './diag.js?v=4';
+import { relayTest } from './relay.js?v=4';
+import { sfx, unlock, mute, isMuted } from './sound.js?v=4';
 
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -133,6 +134,7 @@ function connect() {
       $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
       $('partilhar').disabled = false;
     },
+    planB() { if (net === n) $('aTexto').textContent = 'A rede não deixa ligar diretamente. A tentar o plano B…'; },
     open() { if (net === n && !n.isHost) n.send({ t: 'ola', c: myColor }); },
     msg(m, id) {
       if (net !== n) return;
@@ -162,7 +164,7 @@ function connect() {
     error(k) {
       if (net === n) fail({
         sala: 'Não encontrei essa sala. Confirma o código e vê se o outro telemóvel ainda tem o jogo aberto.',
-        tempo: 'Os telemóveis não se conseguiram ligar. Liguem-se todos ao mesmo Wi-Fi e tentem de novo.',
+        tempo: 'Os telemóveis não se conseguiram ligar, nem diretamente nem pelo plano B. Atualizem a página nos dois e tentem de novo, ou usem o hotspot de um deles.',
         rede: 'Não consegui ligar à Internet. Verifica a ligação e tenta de novo.',
       }[k]);
     },
@@ -191,7 +193,7 @@ async function test() {
   show('teste'); $('tVeredito').textContent = 'A testar. Demora uns 10 segundos.'; $('tRede').hidden = true; $('repetir').disabled = true; $('copiar').textContent = 'Enviar relatório'; $('tRelatorio').textContent = '';
   const { verdict, net: code } = await runTests((id, s, t) => {
     const li = $('t-' + id); li.dataset.s = s; li.querySelector('i').textContent = MARK[s]; li.querySelector('small').textContent = t;
-  }, window.__peerOptions);
+  }, relayTest, window.__peerOptions);
   $('tVeredito').textContent = verdict; $('tRede').hidden = !code; $('tCodigo').textContent = code;
   $('tRelatorio').textContent = report(); $('repetir').disabled = false; testing = false;
 }

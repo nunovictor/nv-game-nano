@@ -1,6 +1,6 @@
 // Diagnóstico da ligação: registo do que aconteceu e testes passo a passo.
 // O relatório é para ser partilhado, por isso nunca guarda endereços IP nem o código da sala.
-export const VERSION = 3;
+export const VERSION = 4;
 const t0 = Date.now(), lines = [];
 export function log(...a) {
   lines.push(((Date.now() - t0) / 1000).toFixed(1) + 's ' + a.join(' '));
@@ -67,18 +67,17 @@ async function paths(iceServers) {
         if (!e.candidate.candidate) return;
         const k = kind(e.candidate), ip = e.candidate.candidate.split(' ')[4]; out.types.add(k);
         if (k === 'srflx' && /^\d+(\.\d+){3}$/.test(ip)) out.net = hash(ip);
-        if (out.types.has('relay') && out.net) ok();
       };
     });
     pc.addEventListener('icecandidateerror', e => log('servidor', (e.url || '').split('?')[0], 'erro', e.errorCode, e.errorText || ''));
     await pc.setLocalDescription(await pc.createOffer());
-    await Promise.race([end, new Promise(r => setTimeout(r, 9000))]);
+    await Promise.race([end, new Promise(r => setTimeout(r, 5000))]);
   } finally { pc.close(); }
   return out;
 }
 
 /** Corre tudo. row(id, estado, texto) atualiza o ecrã; devolve {verdict, net}. */
-export async function runTests(row, peerOpts = {}) {
+export async function runTests(row, relayTest, peerOpts = {}) {
   const bad = {}, set = (id, s, txt) => { row(id, s, txt); if (s !== 'corre') { log('teste', id, s, txt); if (s !== 'ok') bad[id] = s; } };
   log('--- teste ---');
   for (const id of ['browser', 'net', 'servico', 'direto', 'fora', 'ajuda']) row(id, 'corre', 'A testar…');
@@ -92,23 +91,26 @@ export async function runTests(row, peerOpts = {}) {
     site().then(r => { old = r.old; set('net', old ? 'aviso' : 'ok', old ? 'Há uma versão mais nova' : r.ms + ' ms'); }, e => set('net', 'mau', 'Falhou: ' + e.message)),
     !rtc ? set('servico', 'mau', 'Não testado') : service(peerOpts).then(ms => set('servico', 'ok', ms + ' ms'), e => set('servico', 'mau', 'Falhou: ' + e.message)),
     !rtc ? set('direto', 'mau', 'Não testado') : loop().then(() => set('direto', 'ok', 'Permitida'), e => set('direto', 'mau', 'Bloqueada: ' + e.message)),
-    !rtc ? (set('fora', 'mau', 'Não testado'), set('ajuda', 'mau', 'Não testado')) :
+    relayTest().then(ms => set('ajuda', 'ok', ms + ' ms'), e => set('ajuda', 'mau', 'Falhou: ' + e.message)),
+    !rtc ? set('fora', 'mau', 'Não testado') :
       paths(peerOpts.config?.iceServers || window.peerjs.util.defaultConfig.iceServers).then(r => {
         net = r.net; log('caminhos:', [...r.types].join(',') || 'nenhum');
         const srflx = r.types.has('srflx') || r.types.has('relay');
         set('fora', srflx ? 'ok' : 'aviso', srflx ? 'Aberto' : 'Bloqueado');
-        set('ajuda', r.types.has('relay') ? 'ok' : 'aviso', r.types.has('relay') ? 'Disponível' : 'Indisponível');
-      }, e => { set('fora', 'mau', e.message); set('ajuda', 'mau', 'Não testado'); }),
+      }, e => set('fora', 'mau', e.message)),
   ]);
+  const b = !bad.ajuda;
   const verdict =
-    !rtc ? 'Este browser não deixa ligar telemóveis. Abre o jogo no Safari ou no Chrome atualizados. No iPhone, vê também se o Modo de Bloqueio está ligado.' :
     bad.net === 'mau' ? 'Este telemóvel não está a chegar à Internet. Confirma o Wi-Fi.' :
     old ? 'Esta página está desatualizada. Atualiza-a e tenta outra vez.' :
-    bad.servico ? 'A Internet funciona, mas o serviço que junta os jogadores não responde. Desliga VPN, bloqueador de anúncios e controlo parental, ou experimenta outra rede. Se falhar em todos os telemóveis, o serviço está em baixo.' :
+    !rtc ? 'Este browser não deixa ligar telemóveis. Abre o jogo no Safari ou no Chrome atualizados. No iPhone, vê também se o Modo de Bloqueio está ligado.' :
+    bad.servico && !b ? 'A Internet funciona, mas os serviços que juntam os jogadores não respondem. Desliga VPN, bloqueador de anúncios e controlo parental, ou experimenta outra rede.' :
+    bad.servico ? 'O serviço das salas não responde, mas o plano B funciona. Dá para jogar, só demora mais a entrar.' :
+    b && (bad.direto || bad.fora) ? 'As ligações diretas estão limitadas, mas o plano B funciona. Dá para jogar, talvez com um pouco mais de atraso.' :
     bad.direto ? 'O browser está a bloquear ligações diretas. Desliga a VPN e as extensões de privacidade, ou usa outro browser.' :
+    b ? 'Este telemóvel está pronto a jogar em qualquer rede. Se não entrar numa sala, atualizem a página em todos os telemóveis e façam este teste no que criou a sala.' :
     bad.browser ? 'O jogo está aberto dentro de outra app. Copia o link e abre-o no Safari ou no Chrome.' :
-    bad.fora ? 'Esta rede só deixa jogar com quem estiver no mesmo Wi-Fi. Vejam se estão todos na mesma rede e sem VPN.' :
-    'Este telemóvel está bem. Faz o teste nos outros e compara o código da rede.' + (bad.ajuda ? ' Têm de estar todos no mesmo Wi-Fi.' : '') + ' Se for igual em todos e não ligar, o router está a separar os telemóveis: usem o hotspot de um deles.';
+    'Só dá para jogar por ligação direta, porque o plano B está bloqueado nesta rede. Fiquem todos no mesmo Wi-Fi e comparem o código da rede. Se for igual e não ligar, usem o hotspot de um deles.';
   log('veredito:', verdict.split('.')[0], '| rede', net || '?');
   return { verdict, net };
 }

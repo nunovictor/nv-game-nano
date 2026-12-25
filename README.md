@@ -22,6 +22,7 @@ Ao mudar ficheiros em `js/`, aumentar o `?v=` nos imports e no `index.html`, e o
 
 - `js/world.js`: regras e pista. Cada telemóvel manda no seu carro e decide se foi atingido.
 - `js/net.js`: ligação direta em estrela, com quem cria a sala a retransmitir (WebRTC, com o servidor público do PeerJS só para os telemóveis se encontrarem).
+- `js/relay.js`: plano B. Se a ligação direta não abrir em 4 segundos, passa por servidores MQTT públicos (EMQX e HiveMQ). O canal é público: só lá podem passar dados do jogo.
 - `js/diag.js`: ecrã "Testar ligação", registo de eventos e relatório para depurar (sem IPs nem códigos de sala).
 - `js/draw.js`, `js/sound.js`, `js/main.js`: desenho, sons e ecrãs.
-- `vendor/`: PeerJS (MIT), qrcode-generator (MIT) e a fonte Lilita One (OFL).
+- `vendor/`: PeerJS (MIT), Eclipse Paho MQTT (EPL/EDL), qrcode-generator (MIT) e a fonte Lilita One (OFL).
