@@ -1,6 +1,6 @@
 // Plano B: quando a rede não deixa ligar os telemóveis diretamente, o jogo passa por servidores MQTT públicos.
 // O canal é público: por aqui só podem passar dados do jogo (posições, tiros, cores).
-import { log } from './diag.js?v=6';
+import { log } from './diag.js?v=7';
 
 const brokers = () => window.__brokers || ['wss://broker.emqx.io:8084/mqtt', 'wss://broker.hivemq.com:8884/mqtt'];
 const rid = () => Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 6);
@@ -62,7 +62,7 @@ class RelayConn {
   end() { if (!this.open) return; this.open = false; clearTimeout(this.timer); this.h.close?.(); }
   close() { if (!this.open) return; this.flush(); this.put([{ t: '_fim' }]); this.end(); }
 }
-const base = code => 'nv-wormhole6/' + code;
+const base = code => 'nv-wormhole7/' + code;
 
 /** Quem cria a sala fica à escuta em todos os servidores. accept(conn) por cada convidado. */
 export function relayHost(code, accept, up) {

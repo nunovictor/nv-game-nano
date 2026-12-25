@@ -1,6 +1,6 @@
 // O aspeto dos cinco mundos: cores, chão, objetos gigantes e perigos. Tudo desenhado por código.
 const TAU = Math.PI * 2, INK = '#1d2233';
-const disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, TAU); g.fill(); };
+const disc = (g, x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, TAU); g.fill(); };
 const box = (g, x, y, w, h, r, c) => { g.fillStyle = c; g.beginPath(); g.roundRect(x, y, w, h, r); g.fill(); };
 const poly = (g, c, ...p) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); };
 const star = (g, c, n, R, r, a = 0) => { g.fillStyle = c; g.beginPath(); for (let i = 0; i < n * 2; i++) { const q = i & 1 ? r : R, t = a + i / n * Math.PI; g.lineTo(Math.cos(t) * q, Math.sin(t) * q); } g.closePath(); g.fill(); };

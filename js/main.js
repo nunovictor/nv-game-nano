@@ -1,10 +1,11 @@
-import { World } from './world.js?v=6';
-import { HW, LAYOUTS } from './track.js?v=6';
-import { COLORS, NAMES, FX, padAt, drawView } from './draw.js?v=6';
-import { Net, cleanCode } from './net.js?v=6';
-import { VERSION, log, report, runTests } from './diag.js?v=6';
-import { relayTest } from './relay.js?v=6';
-import { sfx, unlock, mute, isMuted } from './sound.js?v=6';
+import { World } from './world.js?v=7';
+import { SURFACE, WORLDS } from './worlds.js?v=7';
+import { LAPS, LAYOUTS } from './track.js?v=7';
+import { COLORS, NAMES, FX, padAt, drawView } from './draw.js?v=7';
+import { Net, cleanCode } from './net.js?v=7';
+import { VERSION, log, report, runTests } from './diag.js?v=7';
+import { relayTest } from './relay.js?v=7';
+import { sfx, unlock, mute, isMuted, music, stopTune, engine, pause } from './sound.js?v=7';
 
 const fingers = new Map(), keys = new Set();
 const $ = id => document.getElementById(id);
@@ -23,8 +24,9 @@ function show(id) {
 }
 function toast(t) { $('aviso').textContent = t; $('aviso').hidden = !t; }
 
+let quality = 1, slow = 0;
 function layout() {
-  const d = Math.min(2, devicePixelRatio || 1);
+  const d = Math.min(2, devicePixelRatio || 1) * quality;
   W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; g.setTransform(d, 0, 0, d, 0, 0);
   const cs = getComputedStyle($('margens')), safe = parseFloat(cs.paddingBottom) || 0, top = parseFloat(cs.paddingTop) || 0;
   if (!world) return;
@@ -46,13 +48,17 @@ function onEvent(k, x, d) {
   if (k === 'dano') { at(FLAME); if (x.local && !x.bot && mode !== 'demo') navigator.vibrate?.(d === 'laser' ? 40 : 120); }
   if (k === 'partiu') at(['#c78a50', '#8a5a34', '#e7b680']);
   if (k === 'volta') { if (views.some(v => v.p === x)) play('volta'); return; }
+  if (k === 'aterra') fx.burst(x.x, x.z, [WORLDS[world.track.theme].dust, '#fff'], 12, 220);
+  if (k === 'queda') at([WORLDS[world.track.theme].pit2, '#fff']);
   if (k === 'portal') at(['#24d6c5', '#bafff4', '#fff']);
   if (k === 'fora') { if (views.some(v => v.p === x)) play('perdeu'); return; }
   if (k === 'bloqueio') at(['#7fe3ff', '#fff']);
   if (k === 'premio') at(['#ffd23f', '#fff']);
   if (k === 'meta') { fx.burst(...world.track.xy(60), COLORS, 60, 500); if (x.local && !x.bot) play('ganhou'); return; }
   const mine = views.some(v => v.p === x);
-  if ((['premio', 'vazio', 'turbo', 'escudo', 'toque'].includes(k) && !mine) || !near(x)) return;
+  if (k === 'dano' && d === 'fogo' && mine) play('fogo');
+  if (k === 'piso') { if (mine) play(d); return; }
+  if ((['salto', 'aterra', 'queda', 'loop', 'premio', 'vazio', 'turbo', 'escudo', 'toque'].includes(k) && !mine) || !near(x)) return;
   play(k);
 }
 const play = k => mode !== 'demo' && sfx[k]?.();
@@ -278,16 +284,22 @@ let last = performance.now();
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.1, (now - last) / 1000); last = now;
+  // Telemóvel aflito durante uns 2 segundos: desenha com menos pontos.
+  slow = dt > 0.026 ? slow + dt : Math.max(0, slow - dt * 2);
+  if (slow > 2 && quality > 0.5) { quality -= 0.25; slow = 0; layout(); }
   if (dt <= 0) return;
   if (mode !== 'demo' && !ended) controls();
   // Em rede os dois seguem o mesmo relógio, para verem o mesmo trânsito e a mesma partida.
   if (mode === 'rede') world.t = (net.now() - startAt) / 1000 - dt;
   const n = Math.ceil(dt / 0.0167); for (let i = 0; i < n; i++) world.step(dt / n);
+  const look = WORLDS[world.track.theme];
   for (const p of world.players) {
-    const c = Math.cos(p.a), s = Math.sin(p.a), bx = p.x - c * 45, bz = p.z - s * 45, grass = Math.abs(p.o) > HW + 8;
+    const c = Math.cos(p.a), s = Math.sin(p.a), bx = p.x - c * 45, bz = p.z - s * 45, grass = p.h <= 0 && world.track.off(p.y, p.o);
     if (p.turbo > 0) fx.puff(bx, bz, '#ffb11a', 8);
-    else if (Math.abs(p.v) > 80 && grass) fx.puff(bx, bz, 'rgba(255,255,255,.7)', 7);
-    if (!grass && p.warp <= 0 && (Math.abs(p.slip) > 95 || p.spin > 0)) fx.skid(p);
+    else if (Math.abs(p.v) > 80 && grass) fx.puff(bx, bz, look.offFx, 8);
+    const z = p.h > 0 || p.th > 0 ? null : world.track.zoneAt(p.y, p.o);
+    if (z && z.k !== 'buraco' && Math.abs(p.v) > 90) fx.puff(p.x - s * (Math.random() - 0.5) * 50, p.z + c * (Math.random() - 0.5) * 50, SURFACE[z.k].spark, 8);
+    if (!grass && p.warp <= 0 && !(p.h > 0) && (Math.abs(p.slip) > 95 || p.spin > 0)) fx.skid(p);
   }
   for (const s of world.shots) if (s.k === 'missil') fx.puff(s.x - Math.cos(s.a) * 20, s.z - Math.sin(s.a) * 20, '#fff', 6);
   fx.step(dt);
@@ -301,11 +313,17 @@ function frame(now) {
     if (mode !== 'rede') return;
     if (!ended) toast(slow.length ? 'Ligação fraca, à espera…' : '');
   }
+  if (mode === 'demo' || ended) { stopTune(); engine([]); }
+  else {
+    music(world.track.theme, views.some(v => v.p.y > world.track.lap * (LAPS - 1)));
+    engine(views.filter(v => v.p.fin === null).map(v => ({ v: v.p.v, gas: v.held?.up, slip: v.p.h > 0 ? 0 : Math.max(0, Math.abs(v.p.slip) - 90), air: v.p.h > 0 })));
+  }
   for (const v of views) drawView(g, world, v.p, v, fx, { hud: mode !== 'demo', dt });
   if (mode === 'mesmo') { g.fillStyle = '#1d2233'; g.fillRect(0, H / 2 - 3, W, 6); }
   if (world.done && !ended) { if (mode === 'demo') demo(); else finish(); }
 }
 
+document.addEventListener('visibilitychange', () => pause(document.hidden));
 demo(); layout();
 function openInvite() {
   const c = cleanCode(location.hash.slice(1)); if (c.length < 4) return false;

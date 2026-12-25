@@ -3,7 +3,8 @@
 export const HW = 130;        // meia largura da estrada
 export const LAPS = 3;
 export const WARP = 800;      // quanto salta um portal
-const LAP = 12000, STEP = 20, MIN_R = 215;
+const LAP = 15000, STEP = 20, MIN_R = 245;
+export const LOOP_R = 150, LOOP_GO = 140; // raio do loop e quanto avança
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -17,11 +18,11 @@ export function rng(seed) {
 
 // Traçados desenhados à mão, por pontos. Cada corrida pode ainda espelhar ou inverter o sentido.
 export const LAYOUTS = [
-  { name: 'Ferradura', theme: 0, pts: [[0, 0], [0, -3], [1, -5], [3, -5.4], [4.6, -4.4], [4.2, -2.8], [2.7, -2.1], [2.6, -0.6], [4.4, 0], [6.4, -0.6], [7.2, 1], [6, 2.6], [3, 2.7], [0.8, 2.2]] },
-  { name: 'Serpente', theme: 1, pts: [[0, 0], [0, -4], [1.2, -5.4], [2.5, -4.2], [2.6, -1.8], [3.9, -0.7], [5.1, -1.9], [5.2, -4.3], [6.5, -5.5], [7.8, -4.2], [7.8, 0.2], [6.4, 1.8], [1.6, 1.9]] },
-  { name: 'Montanha', theme: 2, pts: [[0, 0], [-0.4, -2.4], [1, -4], [3.2, -3.6], [4.4, -5], [6.4, -5.2], [7.4, -3.6], [6.2, -2.2], [4.2, -1.6], [4.4, 0], [6.6, 0.4], [7, 2.2], [5.2, 3], [1.4, 2.4]] },
-  { name: 'Baía', theme: 3, pts: [[0, 0], [0.4, -3.4], [2, -4.8], [3.6, -3.8], [3.4, -2], [4.8, -1], [6.8, -2.2], [8.2, -1], [7.6, 1], [5.4, 1.4], [4.2, 3], [2, 3.2], [0.4, 2]] },
-  { name: 'Trevo', theme: 0, pts: [[0, 0], [-1.6, -1.4], [-1, -3.4], [1.2, -3.6], [2.4, -5.2], [4.6, -5], [5.2, -3], [4, -1.4], [5, 0.2], [6.8, 1], [6.4, 3], [4, 3.4], [2.4, 1.8]] },
+  { name: 'Boca do Vulcão', theme: 0, pts: [[0, 0], [0, -3], [1, -5], [3, -5.4], [4.6, -4.4], [4.2, -2.8], [2.7, -2.1], [2.6, -0.6], [4.4, 0], [6.4, -0.6], [7.2, 1], [6, 2.6], [3, 2.7], [0.8, 2.2]] },
+  { name: 'Recife', theme: 2, pts: [[0, 0], [0, -4], [1.2, -5.4], [2.5, -4.2], [2.6, -1.8], [3.9, -0.7], [5.1, -1.9], [5.2, -4.3], [6.5, -5.5], [7.8, -4.2], [7.8, 0.2], [6.4, 1.8], [1.6, 1.9]] },
+  { name: 'Glaciar', theme: 1, pts: [[0, 0], [-0.4, -2.4], [1, -4], [3.2, -3.6], [4.4, -5], [6.4, -5.2], [7.4, -3.6], [6.2, -2.2], [4.2, -1.6], [4.4, 0], [6.6, 0.4], [7, 2.2], [5.2, 3], [1.4, 2.4]] },
+  { name: 'Oficina', theme: 3, pts: [[0, 0], [0.4, -3.4], [2, -4.8], [3.6, -3.8], [3.4, -2], [4.8, -1], [6.8, -2.2], [8.2, -1], [7.6, 1], [5.4, 1.4], [4.2, 3], [2, 3.2], [0.4, 2]] },
+  { name: 'Doçaria', theme: 4, pts: [[0, 0], [-1.6, -1.4], [-1, -3.4], [1.2, -3.6], [2.4, -5.2], [4.6, -5], [5.2, -3], [4, -1.4], [5, 0.2], [6.8, 1], [6.4, 3], [4, 3.4], [2.4, 1.8]] },
 ];
 
 function build(L) {
@@ -55,7 +56,8 @@ function build(L) {
     for (let k = 0; k < 6; k++) q = q.map((b, j) => { const a = q[(j + N - 1) % N], c = q[(j + 1) % N]; return [(a[0] + 2 * b[0] + c[0]) / 4, (a[1] + 2 * b[1] + c[1]) / 4]; });
     q = even(q);
   }
-  return { q, k: bends(q), N };
+  // Arredonda para todos os telemóveis chegarem exatamente ao mesmo circuito.
+  return { q: q.map(([x, y]) => [Math.round(x * 100) / 100, Math.round(y * 100) / 100]), k: bends(q).map(v => Math.round(v * 1e6) / 1e6), N };
 }
 
 export function makeTrack(seed) {
@@ -88,24 +90,65 @@ export function makeTrack(seed) {
   /** Diferença mais curta entre dois pontos da pista, seja qual for a volta. */
   const rel = (a, b) => { const d = wrap(a - b); return d > lap / 2 ? d - lap : d; };
 
-  // Pouca coisa na pista, e só nas retas: as curvas são para conduzir.
-  const ents = [], used = []; let id = 0;
-  const add = (kind, y, o) => { const [x, z, a] = pos(y, o); ents.push({ id: id++, k: kind, y: wrap(y), o, x, z, a }); };
-  const calm = s => { for (let d = -140; d <= 140; d += 20) if (Math.abs(bend(s + d)) > 1 / 800) return false; return true; };
-  const clear = (s, m) => Math.abs(rel(s, 0)) > 420 && used.every(u => Math.abs(rel(s, u)) > m);
-  const spots = []; for (let s = 0; s < lap; s += 60) if (calm(s)) spots.push(s);
+  // ---------- o que há neste mundo ----------
+  // Tudo é marcado por distância (s) e desvio (o). Cada elemento reserva o seu troço, para nunca se atropelarem.
+  const ents = [], zones = [], gaps = [], forks = [], loops = [], tunnels = [], ramps = [], taken = [[lap - 520, 860]]; let id = 0;
+  const add = (kind, y, o, x) => { const [px, pz, a] = pos(y, o); ents.push({ id: id++, k: kind, y: wrap(y), o, x: px, z: pz, a, ...x }); };
+  const calm = (s, len, m) => { for (let d = 0; d <= len; d += 40) if (Math.abs(bend(s + d)) > m) return false; return true; };
+  const clear = (s, len) => taken.every(([a, l]) => wrap(s - a) >= l && wrap(a - s) >= len);
+  const spots = []; for (let s = 0; s < lap; s += 50) spots.push(s);
   for (let i = spots.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [spots[i], spots[j]] = [spots[j], spots[i]]; }
-  const place = (m, ok = () => true) => { const s = spots.find(s => clear(s, m) && ok(s)); if (s !== undefined) used.push(s); return s; };
-  const side = () => (r() < 0.5 ? -1 : 1);
-  const h = place(400, s => clear(s + WARP, 300) && clear(s - 200, 200));
-  if (h !== undefined) { const o = side() * 78; used.push(h + WARP, h - 200); add('portal', h, o); add('saida', h + WARP, o); add('caixote', h - 200, o); }
-  for (let i = 0; i < 2; i++) { const s = place(1600) ?? place(500); if (s !== undefined) for (const o of [-68, 0, 68]) add('premio', s, o); }
-  for (let i = 0; i < 2; i++) { const s = place(500); if (s !== undefined) add('seta', s, side() * (20 + r() * 50)); }
-  for (let i = 0; i < 2; i++) { const s = place(450); if (s !== undefined) add('caixote', s, side() * (35 + r() * 45)); }
+  const reserve = (len, bendMax, ok = () => true) => {
+    for (const m of [bendMax, bendMax * 1.35, bendMax * 1.8]) { const s = spots.find(s => clear(s, len) && calm(s, len, m) && ok(s)); if (s !== undefined) { taken.push([s, len]); return s; } }
+  };
+  const side = () => (r() < 0.5 ? -1 : 1), W = L.theme;
+  const blob = (kind, s, o, len = 190, w = 62) => zones.push({ k: kind, s: wrap(s), len, o, w, blob: true });
+  const band = (kind, s, len) => zones.push({ k: kind, s: wrap(s), len, o: 0, w: 400 });
+
+  // Rampa com buraco a toda a largura: quem passa pela rampa chega sempre ao outro lado.
+  let s = reserve(1350, 1 / 1000); if (s !== undefined) { ramps.push({ s: wrap(s + 480), w: 86 }); gaps.push({ s: wrap(s + 590), len: 250, ramp: wrap(s + 480) }); }
+  s = reserve(1100, 1 / 560); if (s !== undefined) forks.push({ s, len: 1100 });
+  s = reserve(760, 1 / 900); if (s !== undefined) loops.push({ s: wrap(s + 330) });
+  s = reserve(820, 1 / 250); if (s !== undefined) tunnels.push({ s, len: 820 });
+  s = reserve(320, 1 / 800, s => clear(s + 260 + WARP, 260));
+  if (s !== undefined) { const o = side() * 82; taken.push([wrap(s + 260 + WARP), 260]); add('portal', s + 260, o); add('saida', s + 260 + WARP, o); add('caixote', s + 60, o); }
+  // Duas bifurcações de estilo: um lado arriscado e rápido, outro calmo e com prémio.
+  for (const f of forks) { const d = side(), m = f.s + f.len / 2; add('seta', m - 170, d * 175); blob(['fogo', 'gelo', 'agua', 'oleo', 'mel'][W], m + 90, d * 215, 200, 50); add('premio', m, -d * 175); }
+  for (let i = 0; i < 2; i++) { s = reserve(300, 1 / 700); if (s !== undefined) for (const o of [-72, 0, 72]) add('premio', s + 150, o); }
+  // Salto solto, só pelo gozo
+  s = reserve(950, 1 / 800); if (s !== undefined) { const o = side() * 45; ramps.push({ s: wrap(s + 200), w: 62, o }); }
+  s = reserve(260, 1 / 700); if (s !== undefined) add('seta', s + 130, side() * 40);
+  // Perigos próprios de cada mundo
+  if (W === 0) for (let i = 0; i < 2; i++) { s = reserve(260, 1 / 500); if (s !== undefined) add('jato', s + 130, 0, { d: side(), p: i * 1.3 }); }
+  if (W === 1) for (let i = 0; i < 2; i++) { s = reserve(620, 1 / 330); if (s !== undefined) band('gelo', s, 620); }
+  if (W === 2) for (let i = 0; i < 2; i++) { s = reserve(340, 1 / 400); if (s !== undefined) band('agua', s + 40, 260); }
+  if (W === 3) for (let i = 0; i < 3; i++) { s = reserve(260, 1 / 400); if (s !== undefined) blob('oleo', s + 30, side() * (30 + r() * 40)); }
+  if (W === 4) for (let i = 0; i < 3; i++) { s = reserve(280, 1 / 400); if (s !== undefined) blob(i ? 'mel' : 'gelo', s + 30, side() * (35 + r() * 35), 220, 66); }
+  if (W === 0) { s = reserve(260, 1 / 400); if (s !== undefined) blob('fogo', s + 30, side() * 62, 190, 56); }
+  // Buracos de meia pista: contornam-se
+  for (let i = 0; i < 2; i++) { s = reserve(280, 1 / 600); if (s !== undefined) blob('buraco', s + 60, side() * 74, 150, 48); }
+  s = reserve(200, 1 / 700); if (s !== undefined) add('caixote', s + 100, side() * (35 + r() * 45));
+
+  const smooth = u => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+  const inFork = s => { for (const f of forks) { const d = wrap(s - f.s); if (d < f.len) return d; } return -1; };
+  /** Meia largura da estrada, e da ilha no meio das bifurcações. */
+  const hw = s => { const d = inFork(s); return d < 0 ? HW : HW + 135 * smooth(Math.min(d, 1100 - d) / 340); };
+  const isle = s => { const d = inFork(s); return d < 0 ? 0 : 88 * smooth((Math.min(d, 1100 - d) - 230) / 200); };
+  const lane = (s, o) => { const i = isle(s); return i > 4 ? (o < 0 ? -1 : 1) * (i + hw(s)) / 2 : 0; };
+  const off = (s, o) => Math.abs(o) > hw(s) + 8 || (isle(s) > 12 && Math.abs(o) < isle(s) - 4);
+  const within = (list, s) => list.find(e => wrap(s - e.s) < e.len);
+  const zoneAt = (s, o) => zones.find(z => { const d = wrap(s - z.s); if (d > z.len) return false; const u = d / z.len * 2 - 1, v = (o - z.o) / z.w; return z.blob ? u * u + v * v < 1 : Math.abs(o) < hw(s); });
+  /** Sítio seguro para voltar à pista. */
+  const safe = s => {
+    for (const g of gaps) if (wrap(s - g.ramp + 100) < 100 + g.len + 260) return [g.ramp - 330, 0];
+    for (const z of zones) if (z.k === 'buraco' && wrap(s - z.s + 60) < z.len + 120) return [s - 200, -Math.sign(z.o) * 60];
+    for (const l of loops) if (wrap(s - l.s + 60) < 260) return [l.s - 200, 0];
+    return [s, lane(s, 1)];
+  };
 
   // Placas nas curvas apertadas, do lado de fora
   const signs = [];
-  for (let s = 0; s < lap; s += 130) if (Math.abs(bend(s)) > 1 / 520) signs.push({ y: s, o: -Math.sign(bend(s)) * (HW + 46), d: Math.sign(bend(s)) });
+  for (let s = 0; s < lap; s += 130) if (Math.abs(bend(s)) > 1 / 520 && !within(tunnels, s)) signs.push({ y: s, o: -Math.sign(bend(s)) * (hw(s) + 52), d: Math.sign(bend(s)) });
 
-  return { seed, name: L.name, theme: L.theme, lap, len: lap * LAPS, pts: q, xy, dir, pos, near, bend, rel, ents, signs };
+  return { seed, name: L.name, theme: L.theme, lap, len: lap * LAPS, pts: q, xy, dir, pos, near, bend, rel, wrap, ents, signs, zones, gaps, forks, loops, tunnels, ramps, hw, isle, lane, off, zoneAt, safe, within };
 }
