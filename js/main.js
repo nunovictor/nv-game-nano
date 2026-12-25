@@ -1,11 +1,12 @@
-import { World } from './world.js?v=5';
-import { HW, LAYOUTS } from './track.js?v=5';
-import { COLORS, NAMES, FX, button, drawView } from './draw.js?v=5';
-import { Net, cleanCode } from './net.js?v=5';
-import { VERSION, log, report, runTests } from './diag.js?v=5';
-import { relayTest } from './relay.js?v=5';
-import { sfx, unlock, mute, isMuted } from './sound.js?v=5';
+import { World } from './world.js?v=6';
+import { HW, LAYOUTS } from './track.js?v=6';
+import { COLORS, NAMES, FX, padAt, drawView } from './draw.js?v=6';
+import { Net, cleanCode } from './net.js?v=6';
+import { VERSION, log, report, runTests } from './diag.js?v=6';
+import { relayTest } from './relay.js?v=6';
+import { sfx, unlock, mute, isMuted } from './sound.js?v=6';
 
+const fingers = new Map(), keys = new Set();
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
 let W = 0, H = 0, world, fx, mode = 'demo', views = [], net = null, ended = false, startAt = 0;
@@ -37,18 +38,19 @@ function layout() {
 addEventListener('resize', layout);
 
 // ---------- corrida ----------
-const near = q => views.some(v => Math.abs(world.track.rel(v.p.y, q.y)) < 1300);
+const near = q => views.some(v => Math.hypot(v.p.x - q.x, v.p.z - q.z) < 1100);
 const FLAME = ['#ff8a1f', '#ffd23f', '#f0433a', '#fff'];
 function onEvent(k, x, d) {
-  const at = c => fx.burst(x.y, x.o, c);
+  const at = c => fx.burst(x.x, x.z, c);
   if (k === 'tiro') { if (near(x)) play(x.k); return; }
   if (k === 'dano') { at(FLAME); if (x.local && !x.bot && mode !== 'demo') navigator.vibrate?.(d === 'laser' ? 40 : 120); }
   if (k === 'partiu') at(['#c78a50', '#8a5a34', '#e7b680']);
   if (k === 'volta') { if (views.some(v => v.p === x)) play('volta'); return; }
   if (k === 'portal') at(['#24d6c5', '#bafff4', '#fff']);
+  if (k === 'fora') { if (views.some(v => v.p === x)) play('perdeu'); return; }
   if (k === 'bloqueio') at(['#7fe3ff', '#fff']);
   if (k === 'premio') at(['#ffd23f', '#fff']);
-  if (k === 'meta') { fx.burst(60, 0, COLORS, 60, 500); if (x.local && !x.bot) play('ganhou'); return; }
+  if (k === 'meta') { fx.burst(...world.track.xy(60), COLORS, 60, 500); if (x.local && !x.bot) play('ganhou'); return; }
   const mine = views.some(v => v.p === x);
   if ((['premio', 'vazio', 'turbo', 'escudo', 'toque'].includes(k) && !mine) || !near(x)) return;
   play(k);
@@ -58,7 +60,7 @@ const play = k => mode !== 'demo' && sfx[k]?.();
 // Cada mensagem leva a corrida a que pertence: as que chegam atrasadas da anterior são ignoradas.
 const tell = x => net?.send({ ...x, r: world.track.seed });
 function begin(m, seed, players) {
-  mode = m; ended = false; lastBeep = 4; fx = new FX();
+  fingers.clear(); mode = m; ended = false; lastBeep = 4; fx = new FX();
   world = new World(seed, players, { on: onEvent, send: tell });
   layout(); toast('');
   if (m === 'demo') world.t = 0; else { show(null); wakeLock(); }
@@ -66,7 +68,7 @@ function begin(m, seed, players) {
 let lastTrack = -1;
 /** Sorteia a corrida, sem repetir o circuito anterior. */
 const seed = () => { let s; do s = Math.floor(Math.random() * 1e9); while (s % LAYOUTS.length === lastTrack); lastTrack = s % LAYOUTS.length; return s; };
-const bots = () => [0.98, 0.95, 0.92].map((b, i) => ({ id: 'bcd'[i], local: true, bot: b, color: others(myColor)[i] }));
+const bots = () => [0.9, 0.86, 0.81].map((b, i) => ({ id: 'bcd'[i], local: true, bot: b, color: others(myColor)[i] }));
 function demo() { begin('demo', seed(), [{ id: 'a', local: true, bot: 0.95, color: myColor }, ...bots()]); }
 function local(m) {
   begin(m, seed(), [{ id: 'a', local: true, color: myColor }, ...(m === 'cpu' ? bots() : [{ id: 'b', local: true, color: others(myColor)[0] }])]);
@@ -140,7 +142,11 @@ function connect() {
       $('partilhar').disabled = false;
     },
     planB() { if (net === n) $('aTexto').textContent = 'A rede não deixa ligar diretamente. A tentar o plano B…'; },
-    open() { if (net === n && !n.isHost) n.send({ t: 'ola', c: myColor }); },
+    open() {
+      // Repete-se até a sala responder, para o caso de alguma mensagem se perder.
+      const hello = () => { if (net !== n || n.isHost || room.length) return; n.send({ t: 'ola', c: myColor }); setTimeout(hello, 2000); };
+      hello();
+    },
     msg(m, id) {
       if (net !== n) return;
       if (m.t === 'ola' && n.isHost) {
@@ -235,31 +241,37 @@ const mark = () => [...$('cores').children].forEach((b, i) => b.setAttribute('ar
 mark();
 
 // ---------- comandos ----------
-const fingers = new Map();
-const local2 = (v, e) => { const x = e.clientX - v.x, y = e.clientY - v.y; return v.flip ? [v.w - x, v.h - y] : [x, y]; };
+// Cada dedo carrega no botão que tiver por baixo, e pode deslizar de um para outro.
+const inside = (v, e) => { const x = e.clientX - v.x, y = e.clientY - v.y; return v.flip ? [v.w - x, v.h - y] : [x, y]; };
+function press(id, v, e) {
+  const b = padAt(v, ...inside(v, e)), was = fingers.get(id)?.b;
+  fingers.set(id, { v, b }); if (b === 'fire' && was !== 'fire') world.fire(v.p);
+}
 cv.addEventListener('pointerdown', e => {
   if (mode === 'demo' || ended) return;
   e.preventDefault(); unlock();
   const v = views.find(v => e.clientY >= v.y && e.clientY < v.y + v.h); if (!v) return;
-  const [x, y] = local2(v, e), b = button(v);
-  if (Math.hypot(x - b.x, y - b.y) < b.r + 22) world.fire(v.p);
-  else { fingers.set(e.pointerId, { v, x }); try { cv.setPointerCapture(e.pointerId); } catch { /* já saiu */ } }
+  press(e.pointerId, v, e); try { cv.setPointerCapture(e.pointerId); } catch { /* já saiu */ }
 });
-cv.addEventListener('pointermove', e => {
-  const f = fingers.get(e.pointerId); if (!f) return;
-  const [x] = local2(f.v, e); world.steer(f.v.p, (x - f.x) * 1.45 / (f.v.scale || 1)); f.x = x;
-});
-for (const k of ['pointerup', 'pointercancel']) cv.addEventListener(k, e => fingers.delete(e.pointerId));
+cv.addEventListener('pointermove', e => { const f = fingers.get(e.pointerId); if (f) press(e.pointerId, f.v, e); });
+for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) cv.addEventListener(k, e => fingers.delete(e.pointerId));
 for (const k of ['touchmove', 'gesturestart', 'dblclick', 'contextmenu']) document.addEventListener(k, e => { if (mode !== 'demo' || k !== 'touchmove') e.preventDefault(); }, { passive: false });
-const keys = new Set();
+const KEYS = [{ left: 'ArrowLeft', right: 'ArrowRight', up: 'ArrowUp', down: 'ArrowDown', fire: 'Space' }, { left: 'KeyA', right: 'KeyD', up: 'KeyW', down: 'KeyS', fire: 'KeyF' }];
 addEventListener('keydown', e => {
   if (mode === 'demo' || ended) return;
   if (/^(Arrow|Space)/.test(e.code)) e.preventDefault();
-  if (!e.repeat) { if (e.code === 'Space') world.fire(views[0].p); if (e.code === 'KeyW' && views[1]) world.fire(views[1].p); }
+  if (!e.repeat) views.forEach((v, i) => { if (e.code === KEYS[i].fire) world.fire(v.p); });
   keys.add(e.code);
 });
 addEventListener('keyup', e => keys.delete(e.code));
 addEventListener('blur', () => { keys.clear(); fingers.clear(); });
+function controls() {
+  views.forEach((v, i) => {
+    v.held = {}; for (const f of fingers.values()) if (f.v === v && f.b) v.held[f.b] = true;
+    for (const b in KEYS[i]) if (keys.has(KEYS[i][b])) v.held[b] = true;
+    const h = v.held; if (!v.p.bot) world.control(v.p, !!h.right - !!h.left, h.down ? -1 : h.up ? 1 : 0);
+  });
+}
 
 // ---------- ciclo ----------
 let last = performance.now();
@@ -267,18 +279,17 @@ function frame(now) {
   requestAnimationFrame(frame);
   let dt = Math.min(0.1, (now - last) / 1000); last = now;
   if (dt <= 0) return;
-  if (mode !== 'demo') {
-    const a = (keys.has('ArrowRight') - keys.has('ArrowLeft')) * 340 * dt; if (a) world.steer(views[0].p, a);
-    if (views[1]) { const b = (keys.has('KeyD') - keys.has('KeyA')) * 340 * dt; if (b) world.steer(views[1].p, b); }
-  }
+  if (mode !== 'demo' && !ended) controls();
   // Em rede os dois seguem o mesmo relógio, para verem o mesmo trânsito e a mesma partida.
   if (mode === 'rede') world.t = (net.now() - startAt) / 1000 - dt;
   const n = Math.ceil(dt / 0.0167); for (let i = 0; i < n; i++) world.step(dt / n);
   for (const p of world.players) {
-    if (p.turbo > 0) fx.puff(p.y - 45, p.o, '#ffb11a', 8);
-    else if (p.v > 80 && Math.abs(p.o) > HW + 8) fx.puff(p.y - 30, p.o, 'rgba(255,255,255,.7)', 7);
+    const c = Math.cos(p.a), s = Math.sin(p.a), bx = p.x - c * 45, bz = p.z - s * 45, grass = Math.abs(p.o) > HW + 8;
+    if (p.turbo > 0) fx.puff(bx, bz, '#ffb11a', 8);
+    else if (Math.abs(p.v) > 80 && grass) fx.puff(bx, bz, 'rgba(255,255,255,.7)', 7);
+    if (!grass && p.warp <= 0 && (Math.abs(p.slip) > 95 || p.spin > 0)) fx.skid(p);
   }
-  for (const s of world.shots) if (s.k === 'missil') fx.puff(s.y - 20 * (s.dir || 1), s.o, '#fff', 6);
+  for (const s of world.shots) if (s.k === 'missil') fx.puff(s.x - Math.cos(s.a) * 20, s.z - Math.sin(s.a) * 20, '#fff', 6);
   fx.step(dt);
   if (mode !== 'demo' && world.t < 1) {
     const c = Math.ceil(-world.t); if (c < lastBeep && c >= 0) { lastBeep = c; play(c ? 'bip' : 'partida'); }

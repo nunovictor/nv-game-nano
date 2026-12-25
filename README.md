@@ -5,11 +5,11 @@ Corrida de carros vista de cima, em circuitos fechados de 3 voltas, com alguns t
 ## Jogar
 
 1. Num telemóvel: **Convidar jogadores**. Nos outros (até 3): ler o QR code ou escrever o código e **Entrar na corrida**. Quem criou a sala carrega em **Começar**.
-2. Arrastar o dedo para conduzir. O carro acelera sozinho e foge para fora nas curvas: por dentro o caminho é mais curto, na relva perde-se velocidade.
-3. O botão redondo dispara. Depois de apanhar uma caixa **?**, usa o que saiu: míssil, mina, turbo ou escudo.
+2. Botões da esquerda: rodar o carro. Botões da direita: avançar, travar/recuar e disparar. A câmara não roda. Na relva perde-se velocidade e, longe demais da pista, o carro volta ao sítio de onde saiu.
+3. Depois de apanhar uma caixa **?**, o botão de disparo usa o que saiu: míssil, mina, turbo ou escudo.
 4. Os portais em espiral saltam uma parte da pista. Há sempre um caixote à frente: rebenta-o a tiro.
 
-Também dá para dois no mesmo telemóvel e para treinar contra três robôs. No computador: setas e espaço (segundo jogador: A/D e W).
+Também dá para dois no mesmo telemóvel e para treinar contra três robôs. No computador: setas e espaço (segundo jogador: WASD e F).
 
 ## Publicar
 

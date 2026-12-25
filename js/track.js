@@ -1,9 +1,9 @@
 // Circuitos fechados. A simulação só conhece (s = distância ao longo da pista, o = desvio do centro);
 // aqui converte-se isso para o plano, onde x cresce para a direita e y para baixo.
-export const HW = 118;        // meia largura da estrada
+export const HW = 130;        // meia largura da estrada
 export const LAPS = 3;
 export const WARP = 800;      // quanto salta um portal
-const LAP = 12000, STEP = 20, MIN_R = 265;
+const LAP = 12000, STEP = 20, MIN_R = 215;
 
 export function rng(seed) {
   let a = seed >>> 0;
@@ -75,12 +75,22 @@ export function makeTrack(seed) {
   const bend = s => lerp(s, (i, j, f) => k[i] + (k[j] - k[i]) * f);        // > 0 vira à direita
   const dir = s => { const a = xy(s - 24), b = xy(s + 24); return Math.atan2(b[1] - a[1], b[0] - a[0]); };
   const pos = (s, o) => { const c = xy(s), d = dir(s); return [c[0] - Math.sin(d) * o, c[1] + Math.cos(d) * o, d]; };
+  /** Projeta um ponto na pista, à procura só perto de s, para não saltar para outro troço. */
+  const near = (x, z, s) => {
+    const i0 = Math.round(s / STEP); let best = Infinity, bs = s, bo = 0;
+    for (let i = i0 - 16; i < i0 + 16; i++) {
+      const a = q[((i % N) + N) % N], b = q[(((i + 1) % N) + N) % N], dx = b[0] - a[0], dz = b[1] - a[1], L2 = dx * dx + dz * dz;
+      const f = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / L2)), ex = x - a[0] - dx * f, ez = z - a[1] - dz * f, d = ex * ex + ez * ez;
+      if (d < best) { best = d; bs = (i + f) * STEP; bo = Math.sign(dx * ez - dz * ex) * Math.sqrt(d); }
+    }
+    return { s: bs, o: bo };
+  };
   /** Diferença mais curta entre dois pontos da pista, seja qual for a volta. */
   const rel = (a, b) => { const d = wrap(a - b); return d > lap / 2 ? d - lap : d; };
 
   // Pouca coisa na pista, e só nas retas: as curvas são para conduzir.
   const ents = [], used = []; let id = 0;
-  const add = (kind, y, o) => ents.push({ id: id++, k: kind, y: wrap(y), o });
+  const add = (kind, y, o) => { const [x, z, a] = pos(y, o); ents.push({ id: id++, k: kind, y: wrap(y), o, x, z, a }); };
   const calm = s => { for (let d = -140; d <= 140; d += 20) if (Math.abs(bend(s + d)) > 1 / 800) return false; return true; };
   const clear = (s, m) => Math.abs(rel(s, 0)) > 420 && used.every(u => Math.abs(rel(s, u)) > m);
   const spots = []; for (let s = 0; s < lap; s += 60) if (calm(s)) spots.push(s);
@@ -97,5 +107,5 @@ export function makeTrack(seed) {
   const signs = [];
   for (let s = 0; s < lap; s += 130) if (Math.abs(bend(s)) > 1 / 520) signs.push({ y: s, o: -Math.sign(bend(s)) * (HW + 46), d: Math.sign(bend(s)) });
 
-  return { seed, name: L.name, theme: L.theme, lap, len: lap * LAPS, pts: q, xy, dir, pos, bend, rel, ents, signs };
+  return { seed, name: L.name, theme: L.theme, lap, len: lap * LAPS, pts: q, xy, dir, pos, near, bend, rel, ents, signs };
 }

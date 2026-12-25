@@ -1,6 +1,6 @@
 // Diagnóstico da ligação: registo do que aconteceu e testes passo a passo.
 // O relatório é para ser partilhado, por isso nunca guarda endereços IP nem o código da sala.
-export const VERSION = 5;
+export const VERSION = 6;
 const t0 = Date.now(), lines = [];
 export function log(...a) {
   lines.push(((Date.now() - t0) / 1000).toFixed(1) + 's ' + a.join(' '));
