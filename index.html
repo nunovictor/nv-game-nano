@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Jogo do impostor</title>
-<meta name="claude:search" content="Jogo de festa em português para 3 a 20 pessoas com um só telemóvel. Escrevem-se os nomes, escolhe-se o número de impostores e se há dica, e cada jogador abre em segredo uma lata de sardinhas para ver a palavra ou descobrir que é impostor. Visual ilustrado de lata de conservas. Parecido com Spyfall, Undercover ou palavra secreta.">
+<meta name="claude:search" content="Jogo de festa em português para 3 a 20 pessoas com um só telemóvel. Escrevem-se os nomes, escolhe-se o número de impostores e se há dica, e cada jogador abre em segredo uma lata de sardinhas para ver a palavra ou descobrir que é impostor. Depois votam em segredo e o jogo soma pontos de ronda para ronda, com prémio para quem dá pistas que enganam os colegas. Visual ilustrado de lata de conservas. Parecido com Spyfall, Undercover ou palavra secreta.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Cabin:wght@500;700&display=swap">
 <style>
@@ -44,6 +44,16 @@ ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
 .setup{display:grid;gap:22px 40px;margin-top:20px}
 @media(min-width:760px){.setup{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
 form{display:flex;gap:8px}
+/* votos e pontos */
+.f em{font:20px "Bowlby One",Impact,sans-serif;padding:8px 4px 0}
+.why{display:block;color:var(--fish);font-size:15px;line-height:1.3;padding:3px 8px 8px}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;align-content:start}
+.pick button{background:#fff;color:var(--fish);min-height:56px;overflow-wrap:anywhere;border:3px solid transparent}
+.pick button[aria-pressed=true]{background:var(--red);color:#fff;border-color:var(--fish)}
+.pick button:focus-visible{outline-color:var(--fish)}
+dl{margin:0;border-bottom:2px solid var(--ink)}
+dl div{display:flex;justify-content:space-between;gap:16px;align-items:center;border-top:2px solid var(--ink);padding:8px 0}
+dd{margin:0;font:20px "Bowlby One",Impact,sans-serif;flex:none}
 input[type=text]{flex:1;width:100%;height:52px;border:2px solid var(--ink);border-radius:12px;background:light-dark(#fff,#0b2a43);padding:0 14px;font-size:17px}
 label,.lab{font-weight:700}
 ::placeholder{color:inherit;opacity:.65}
@@ -54,9 +64,9 @@ label,.lab{font-weight:700}
 .step{display:flex;align-items:center;gap:6px;flex:none}
 .step button{width:48px;padding:0;font-size:24px}
 .step output{font:28px "Bowlby One",Impact,sans-serif;width:36px;text-align:center}
-#hint{appearance:none;flex:none;width:68px;height:40px;margin:0;border-radius:20px;border:2px solid var(--ink);background:var(--soft);position:relative;cursor:pointer}
-#hint::after{content:"";position:absolute;inset:4px auto 4px 4px;width:28px;border-radius:50%;background:var(--ink);transition:transform .15s}
-#hint:checked{background:var(--red)}#hint:checked::after{transform:translateX(28px);background:#fff}
+[type=checkbox]{appearance:none;flex:none;width:68px;height:40px;margin:0;border-radius:20px;border:2px solid var(--ink);background:var(--soft);position:relative;cursor:pointer}
+[type=checkbox]::after{content:"";position:absolute;inset:4px auto 4px 4px;width:28px;border-radius:50%;background:var(--ink);transition:transform .15s}
+[type=checkbox]:checked{background:var(--red)}[type=checkbox]:checked::after{transform:translateX(28px);background:#fff}
 
 /* ecrã reservado */
 .one{max-width:480px;width:100%;margin:auto;display:grid;gap:22px;padding-block:8px}
@@ -95,7 +105,7 @@ Natal:família|Carnaval:máscara|Casamento:promessa|Aniversário:idade|Passagem 
   .split(/[|\n]/).map(x => x.trim().split(':'));
 
 const app = document.getElementById('app'), $ = i => document.getElementById(i), KEY = 'impostor-v1', MAX = 20;
-let S = {names:[], imp:1, hint:true, used:[], game:null}, msg = '', timer;
+let S = {names:[], imp:1, hint:true, pts:true, score:{}, used:[], game:null}, msg = '', timer;
 
 const rnd = n => { // inteiro uniforme em 0..n-1
   const a = new Uint32Array(1), top = Math.floor(2**32 / n) * n;
@@ -105,34 +115,36 @@ const rnd = n => { // inteiro uniforme em 0..n-1
 const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const same = (a, b) => a.toLocaleLowerCase('pt') === b.toLocaleLowerCase('pt');
 const maxImp = () => Math.max(1, Math.floor((S.names.length - 1) / 2));
+const total = x => S.score['$' + x] || 0; // '$' evita nomes como "constructor"
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch {} };
 
 const GRAD = `<linearGradient id="g" x2="0" y2="48" gradientUnits="userSpaceOnUse"><stop offset=".16" stop-color="#2f5f86"/><stop offset=".3" stop-color="#7fa6bf"/><stop offset=".46" stop-color="#dfeaf0"/><stop offset=".78" stop-color="#fff"/><stop offset="1" stop-color="#c3d2da"/></linearGradient>`;
 const DISGUISE = `<g fill="none" stroke="#1c1b2e" stroke-width="3"><circle cx="27" cy="19" r="10" fill="#fff" fill-opacity=".5"/><path d="M37 18h17"/></g><circle cx="27" cy="19" r="3.5" fill="#1c1b2e"/><path d="M17 17C5 18-2 25 3 31c4 4 12 2 15-2z" fill="#f2a48c"/><path d="M4 34c6-6 12-4 15-1 5-3 13-1 17 7-7-2-12 1-17-1-5 3-11 3-15-5z" fill="#1c1b2e"/>`;
 const EYE = `<circle cx="27" cy="19" r="6" fill="#fff"/><circle cx="26" cy="19" r="3.2" fill="#1c1b2e"/><path d="M4 28q8 4 14 1" fill="none" stroke="#1c1b2e" stroke-width="2" stroke-linecap="round"/>`;
-const fish = (name, o = {}) => `<li class="f ${o.cls||''}"><svg width="56" viewBox="0 0 56 48" aria-hidden="true"><defs>${GRAD}</defs><path d="M56 0C32 0 10 12 1 25c8 14 30 23 55 23z" fill="url(#g)"/><path d="M46 8q-9 16 0 33" fill="none" stroke="#5f8199" stroke-width="2"/>${o.imp ? DISGUISE : EYE}</svg><div><b>${esc(name)}</b>${o.x != null ? `<button type="button" data-x="${o.x}" aria-label="Remover ${esc(name)}">×</button>` : ''}</div><svg width="58" viewBox="0 0 58 48" aria-hidden="true"><path d="M0 0c16 1 28 9 36 18L56 3q-7 21 0 42L36 30C28 40 16 47 0 48z" fill="url(#g)"/></svg></li>`;
+const fish = (name, o = {}) => `<li class="f ${o.cls||''}"><svg width="56" viewBox="0 0 56 48" aria-hidden="true"><defs>${GRAD}</defs><path d="M56 0C32 0 10 12 1 25c8 14 30 23 55 23z" fill="url(#g)"/><path d="M46 8q-9 16 0 33" fill="none" stroke="#5f8199" stroke-width="2"/>${o.imp ? DISGUISE : EYE}</svg><div><b>${esc(name)}</b>${o.pts != null ? `<em>${o.pts}</em>` : ''}${o.x != null ? `<button type="button" data-x="${o.x}" aria-label="Remover ${esc(name)}">×</button>` : ''}</div><svg width="58" viewBox="0 0 58 48" aria-hidden="true"><path d="M0 0c16 1 28 9 36 18L56 3q-7 21 0 42L36 30C28 40 16 47 0 48z" fill="url(#g)"/></svg></li>`;
 
 function view(focus) {
   clearTimeout(timer);
   const g = S.game;
-  if (!g) setup(); else if (g.at < g.names.length) turn(g); else if (!g.done) talk(g); else result(g);
+  if (!g) setup(); else if (g.at < g.names.length) turn(g); else if (g.done) result(g); else if (!g.votes) talk(g); else if (g.votes.length < g.names.length) ballot(g); else guess(g);
   save();
   if (focus) { scrollTo(0, 0); const h = app.querySelector('h1,h2'); h.tabIndex = -1; h.style.outline = 'none'; h.focus(); }
 }
 
 function setup() {
   S.imp = Math.min(S.imp, maxImp());
-  const n = S.names.length, ghosts = Math.max(0, 4 - n), draft = $('name')?.value || '';
+  const n = S.names.length, ghosts = Math.max(0, 4 - n), draft = $('name')?.value || '', scored = S.pts && S.names.some(total);
   app.innerHTML = `<h1>Jogo do impostor</h1><p>Todos recebem a mesma palavra. Menos o impostor, que tem de disfarçar.</p>
   <div class="setup"><section>
     <form id="add"><input type="text" id="name" maxlength="60" placeholder="Nome do jogador" aria-label="Nome do jogador" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button>Juntar</button></form>
     <p id="msg" role="status">${esc(msg) || (n < 3 ? `Faltam ${3 - n} para jogar (mínimo 3).`.replace('Faltam 1', 'Falta 1') : `${n} jogadores na lata.`)}</p>
-    <div class="tin"><div class="in"><ul>${S.names.map((x, i) => fish(x, {x:i})).join('')}${fish('', {cls:'ghost'}).replace('<li', '<li aria-hidden="true"').repeat(ghosts)}</ul></div></div>
+    <div class="tin"><div class="in"><ul>${S.names.map((x, i) => fish(x, {x:i, pts:scored ? total(x) : null})).join('')}${fish('', {cls:'ghost'}).replace('<li', '<li aria-hidden="true"').repeat(ghosts)}</ul></div></div>
   </section><section>
     <div class="opt"><div><span class="lab">Impostores</span><small>${n < 5 ? 'A partir de 5 jogadores podem ser 2' : `Até ${maxImp()} com ${n} jogadores`}</small></div>
       <div class="step"><button type="button" id="less" aria-label="Menos impostores" ${S.imp <= 1 ? 'disabled' : ''}>−</button><output>${S.imp}</output><button type="button" id="more" aria-label="Mais impostores" ${S.imp >= maxImp() ? 'disabled' : ''}>+</button></div></div>
     <div class="opt"><label for="hint">Dica para o impostor<small>Uma pista vaga sobre a palavra</small></label><input type="checkbox" id="hint" ${S.hint ? 'checked' : ''}></div>
-    <button class="go" id="start" ${n < 3 ? 'disabled' : ''}>Criar palavra e começar</button>
+    <div class="opt"><label for="pts">Pontuação<small>Votos secretos e pontos de ronda para ronda</small></label><input type="checkbox" id="pts" ${S.pts ? 'checked' : ''}></div>
+    <button class="go" id="start" ${n < 3 ? 'disabled' : ''}>Criar palavra e começar</button>${scored ? '<button class="link" id="zero" style="width:100%;margin-top:12px">Pôr pontos a zero</button>' : ''}
   </section></div>`;
   $('name').value = draft;
   $('add').onsubmit = e => {
@@ -150,6 +162,8 @@ function setup() {
   const step = (id, d) => $(id).onclick = () => { S.imp += d; view(); ($(id).disabled ? $(d > 0 ? 'less' : 'more') : $(id)).focus(); };
   step('less', -1); step('more', 1);
   $('hint').onchange = e => { S.hint = e.target.checked; save(); };
+  $('pts').onchange = e => { S.pts = e.target.checked; view(); $('pts').focus(); };
+  if (scored) twice($('zero'), 'Tocar outra vez para apagar os pontos', () => { S.score = {}; view(); });
   $('start').onclick = deal;
 }
 
@@ -160,7 +174,7 @@ function deal() {
   const [word, tip] = pool[rnd(pool.length)], names = [...S.names], left = names.map((_, i) => i), imps = [];
   S.used.push(word);
   while (imps.length < S.imp) imps.push(left.splice(rnd(left.length), 1)[0]);
-  S.game = {names, word, tip:S.hint ? tip : null, imps, at:0, seen:false, first:rnd(names.length), done:false};
+  S.game = {names, word, tip:S.hint ? tip : null, imps, at:0, seen:false, first:rnd(names.length), pts:S.pts, done:false};
   view(true);
 }
 
@@ -210,16 +224,89 @@ function talk(g) {
   const k = g.imps.length;
   app.innerHTML = `<div class="one"><div><h2>Começa: ${esc(g.names[g.first])}</h2><p>${k > 1 ? `Há ${k} impostores` : 'Há 1 impostor'} nesta lata.</p></div>
   <div class="tin"><div class="in"><ul>${g.names.map(x => fish(x, {cls:'wide'})).join('')}</ul></div></div>
-  <ol><li>À vez, cada um diz uma palavra ligada à secreta, sem a denunciar.</li><li>Quando houver suspeitas, votem todos ao mesmo tempo.</li><li>Impostor apanhado ainda ganha se adivinhar a palavra.</li></ol>
-  <button class="go" id="show">Revelar ${k > 1 ? 'os impostores' : 'o impostor'}</button><button class="link" id="quit">Cancelar ronda</button></div>`;
-  twice($('show'), 'Já votaram? Tocar para revelar', () => { g.done = true; view(true); });
+  <ol><li>À vez, cada um diz uma palavra ligada à secreta, sem a denunciar.</li><li>${g.pts ? 'Quando houver suspeitas, votem em segredo, passando o telemóvel.' : 'Quando houver suspeitas, votem todos ao mesmo tempo.'}</li><li>${g.pts ? 'Um impostor apanhado pode tentar adivinhar a palavra.' : 'Impostor apanhado ainda ganha se adivinhar a palavra.'}</li></ol>
+  ${g.pts ? `<div><b>Se és inocente, dá uma pista estranha</b><p style="margin-bottom:12px">Deixa um colega na dúvida, mas não a mesa toda: se nenhum impostor for apanhado, enganar não vale nada.</p>
+  <dl><div><dt>Inocente vota num impostor</dt><dd>+2</dd></div><div><dt>Mas um impostor adivinhou a palavra</dt><dd>só +1</dd></div><div><dt>Inocente engana outro inocente, por cada voto recebido</dt><dd>+1</dd></div><div><dt>Impostor escapa</dt><dd>+3</dd></div><div><dt>Impostor apanhado adivinha a palavra</dt><dd>+2</dd></div></dl></div>` : ''}
+  <button class="go" id="show">${g.pts ? 'Passar aos votos' : `Revelar ${k > 1 ? 'os impostores' : 'o impostor'}`}</button><button class="link" id="quit">Cancelar ronda</button></div>`;
+  if (g.pts) twice($('show'), 'Todos prontos? Tocar para votar', () => { g.votes = []; view(true); });
+  else twice($('show'), 'Já votaram? Tocar para revelar', () => { g.done = true; view(true); });
   twice($('quit'), 'Tocar outra vez para cancelar', quit);
 }
 
+function ballot(g) {
+  const me = g.votes.length, next = g.names[me + 1];
+  let pick = null;
+  app.innerHTML = `<div class="one"><div><h2>${esc(g.names[me])}, quem é o impostor?</h2><p>Voto secreto. Voto ${me + 1} de ${g.names.length}.</p></div>
+  <div class="tin"><div class="in pick">${g.names.map((x, i) => i === me ? '' : `<button type="button" data-v="${i}" aria-pressed="false">${esc(x)}</button>`).join('')}</div></div>
+  <button class="go" id="next" disabled>${next ? `Votar e passar a ${esc(next)}` : 'Votar e ver o resultado'}</button><button class="link" id="quit">Cancelar ronda</button></div>`;
+  app.querySelectorAll('[data-v]').forEach(b => b.onclick = () => {
+    pick = +b.dataset.v; $('next').disabled = false;
+    app.querySelectorAll('[data-v]').forEach(c => c.setAttribute('aria-pressed', c === b));
+  });
+  $('next').onclick = () => {
+    g.votes.push(pick);
+    if (g.votes.length === g.names.length) { g.caught = caught(g); g.ask = 0; if (!g.caught.length) settle(g, null); }
+    view(true);
+  };
+  twice($('quit'), 'Tocar outra vez para cancelar', quit);
+}
+
+// É apanhado o impostor que ninguém ultrapassa em votos (empate no topo conta)
+function caught(g) {
+  const n = g.names.map((_, i) => g.votes.filter(v => v === i).length), top = Math.max(...n);
+  return g.imps.filter(i => n[i] === top);
+}
+
+function guess(g) {
+  const i = g.caught[g.ask], who = esc(g.names[i]);
+  app.innerHTML = `<div class="one"><div><h2>${who} na rede!</h2><p>Última hipótese: ${who} diz em voz alta qual acha que é a palavra. Os outros confirmam.</p></div>
+  <div class="tin"><div class="in" style="display:grid;align-content:center"><ul>${fish(g.names[i], {imp:true})}</ul></div></div>
+  <button class="go" id="yes">Acertou na palavra</button><button id="no">Falhou</button></div>`;
+  $('yes').onclick = () => { settle(g, i); view(true); };
+  $('no').onclick = () => { if (++g.ask === g.caught.length) settle(g, null); view(true); };
+}
+
+// Fecha a ronda: calcula os pontos com os motivos e soma-os ao total
+function settle(g, guesser) {
+  const imp = i => g.imps.includes(i);
+  g.guesser = guesser;
+  g.res = g.names.map((_, i) => {
+    const why = [];
+    let p = 0;
+    const add = (n, t) => { p += n; why.push(`${t} +${n}`); };
+    if (imp(i)) {
+      if (!g.caught.includes(i)) add(3, 'Escapou');
+      else if (guesser === i) add(2, 'Adivinhou a palavra');
+      else why.push('Apanhado');
+    } else {
+      if (imp(g.votes[i])) add(guesser === null ? 2 : 1, 'Votou certo'); else why.push(`Votou em ${g.names[g.votes[i]]}`);
+      const fooled = g.names.filter((_, j) => !imp(j) && g.votes[j] === i);
+      if (fooled.length) {
+        const t = 'enganou ' + new Intl.ListFormat('pt').format(fooled);
+        g.caught.length ? add(fooled.length, t) : why.push(t + ', mas o impostor escapou');
+      }
+    }
+    return {p, why:why.join('; ')};
+  });
+  g.names.forEach((x, i) => S.score['$' + x] = total(x) + g.res[i].p);
+  g.done = true;
+}
+
 function result(g) {
+  if (g.res) return ranking(g);
   const who = g.imps.map(i => g.names[i]);
   app.innerHTML = `<div class="one"><h2>${who.length > 1 ? 'Impostores' : 'Impostor'}: ${esc(new Intl.ListFormat('pt').format(who))}</h2>
   <div class="tin"><div class="in"><div class="word">A palavra era<div class="big" style="font-size:34px">${esc(g.word)}</div></div><ul>${g.names.map((x, i) => fish(x, {cls:'wide', imp:g.imps.includes(i)})).join('')}</ul></div></div>
+  <button class="go" id="again">Nova palavra, mesmos jogadores</button><button class="link" id="quit">Mudar jogadores ou opções</button></div>`;
+  $('again').onclick = deal; $('quit').onclick = quit;
+}
+
+function ranking(g) {
+  const who = g.imps.map(i => g.names[i]), c = g.caught.length, k = who.length;
+  const order = g.names.map((_, i) => i).sort((a, b) => total(g.names[b]) - total(g.names[a]));
+  const end = !c ? (k > 1 ? 'Escaparam todos.' : 'Escapou.') : (c < k ? `${c} de ${k} apanhados` : k > 1 ? 'Todos apanhados' : 'Foi apanhado') + (g.guesser === null ? '.' : ', mas a palavra foi adivinhada.');
+  app.innerHTML = `<div class="one"><div><h2>${k > 1 ? 'Impostores' : 'Impostor'}: ${esc(new Intl.ListFormat('pt').format(who))}</h2><p>${end} Classificação com o total de pontos:</p></div>
+  <div class="tin"><div class="in"><div class="word">A palavra era<div class="big" style="font-size:34px">${esc(g.word)}</div></div><ul>${order.map(i => fish(g.names[i], {imp:g.imps.includes(i), pts:total(g.names[i])}).replace(/^<li class="f ">/, '<li><div class="f">').replace(/<\/li>$/, `</div><span class="why">${esc(g.res[i].why)}</span></li>`)).join('')}</ul></div></div>
   <button class="go" id="again">Nova palavra, mesmos jogadores</button><button class="link" id="quit">Mudar jogadores ou opções</button></div>`;
   $('again').onclick = deal; $('quit').onclick = quit;
 }
