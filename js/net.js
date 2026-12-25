@@ -1,5 +1,7 @@
 // Ligação direta entre telemóveis (WebRTC), em estrela: quem cria a sala é o 'a' e retransmite o que os outros mandam.
 // O servidor público do PeerJS só serve para se encontrarem.
+import { log, watch } from './diag.js?v=3';
+
 const PREFIX = 'nv-wormhole2-', ABC = 'BCDFGHJKLMNPRSTVXZ';
 const GAME = ['s', 'shot', 'hit', 'gone', 'fin'];
 export const IDS = ['a', 'b', 'c', 'd'];
@@ -23,8 +25,9 @@ export class Net {
     this.isHost = true;
     let opened = again > 0;
     const p = this.peer = new Peer(PREFIX + code, opts());
-    p.on('open', () => { opened = true; this.on.code(code); });
-    p.on('connection', c => c.on('open', () => {
+    log('criar sala');
+    p.on('open', () => { opened = true; log('sala aberta'); this.on.code(code); });
+    p.on('connection', c => { log('alguém a tentar entrar'); watch(c.peerConnection, 'convidado'); c.on('open', () => {
       let id = IDS.slice(1).find(i => !this.links.has(i));
       if (!id) { // cheia: só há lugar se alguém tiver caído sem avisar
         id = IDS.slice(1).find(i => this.quiet(i) > 6000);
@@ -32,9 +35,10 @@ export class Net {
       }
       if (!id || this.dead) { c.send({ t: 'cheia' }); setTimeout(() => c.close(), 500); return; }
       this.use(c, id);
-    }));
-    p.on('disconnected', () => setTimeout(() => { if (!this.dead && !p.destroyed && p.disconnected) p.reconnect(); }, 1000));
+    }); });
+    p.on('disconnected', () => { log('serviço desligou'); setTimeout(() => { if (!this.dead && !p.destroyed && p.disconnected) p.reconnect(); }, 1000); });
     p.on('error', e => {
+      log('erro ao criar:', e.type);
       if (this.dead) return;
       if (e.type === 'unavailable-id' && !this.links.size) {
         p.destroy();
@@ -47,25 +51,28 @@ export class Net {
 
   join(code) {
     this.isHost = false;
-    let tries = 0;
+    let tries = 0, last = null;
     const p = this.peer = new Peer(opts()), on = () => this.links.size > 0;
     const go = () => {
       if (this.dead || on()) return;
       const c = p.connect(PREFIX + code, { serialization: 'json', reliable: false });
+      last = c?.peerConnection; watch(last, 'sala');
       c.on('open', () => { if (!on()) this.use(c, 'a'); });
     };
-    p.on('open', go);
+    log('entrar numa sala');
+    p.on('open', () => { log('serviço ligado, à procura da sala'); go(); });
     p.on('error', e => {
+      log('erro ao entrar:', e.type);
       if (this.dead || on()) return;
       if (e.type === 'peer-unavailable' && ++tries < 3) setTimeout(go, 1800);
       else this.on.error(e.type === 'peer-unavailable' ? 'sala' : 'rede');
     });
-    this.timer = setTimeout(() => { if (!this.dead && !on()) this.on.error(tries ? 'sala' : 'tempo'); }, 20000);
+    this.timer = setTimeout(() => { if (!on()) log('desisti ao fim de 20 s: ICE', last?.iceConnectionState || 'nem começou', '| sinal', last?.signalingState || '-', '| resposta', last?.remoteDescription ? 'sim' : 'não'); if (!this.dead && !on()) this.on.error(tries ? 'sala' : 'tempo'); }, 20000);
   }
 
   async use(c, id) {
     clearTimeout(this.timer);
-    const l = { c, seen: Date.now() }; this.links.set(id, l);
+    const l = { c, seen: Date.now() }; this.links.set(id, l); log('ligado a', id);
     c.on('data', m => {
       if (this.links.get(id) !== l || !m) return;
       l.seen = Date.now();
@@ -84,7 +91,7 @@ export class Net {
   }
   drop(id, l = this.links.get(id)) {
     if (this.dead || !l || this.links.get(id) !== l) return;
-    this.links.delete(id); l.c.close(); this.on.close(id);
+    this.links.delete(id); log('perdi', id, 'calado há', Date.now() - l.seen, 'ms'); l.c.close(); this.on.close(id);
   }
   /** Quem cria a sala manda a todos, ou só a `to`. */
   send(m, to) {

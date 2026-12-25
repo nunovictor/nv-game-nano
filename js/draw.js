@@ -1,4 +1,4 @@
-import { LEN, entY, rng } from './world.js?v=2';
+import { LEN, entY, rng } from './world.js?v=3';
 
 export const COLORS = ['#f0433a', '#1f8fff', '#ffc21a', '#22b07d', '#ff7ab8'];
 export const NAMES = ['Vermelho', 'Azul', 'Amarelo', 'Verde', 'Rosa'];

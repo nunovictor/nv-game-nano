@@ -1,7 +1,8 @@
-import { World, LEN } from './world.js?v=2';
-import { COLORS, NAMES, FX, button, drawView } from './draw.js?v=2';
-import { Net, cleanCode } from './net.js?v=2';
-import { sfx, unlock, mute, isMuted } from './sound.js?v=2';
+import { World, LEN } from './world.js?v=3';
+import { COLORS, NAMES, FX, button, drawView } from './draw.js?v=3';
+import { Net, cleanCode } from './net.js?v=3';
+import { VERSION, log, report, runTests } from './diag.js?v=3';
+import { sfx, unlock, mute, isMuted } from './sound.js?v=3';
 
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -168,7 +169,7 @@ function connect() {
   });
   return n;
 }
-function fail(t) { leave('erro'); $('eTexto').textContent = t; }
+function fail(t) { log('mensagem:', t); leave('erro'); $('eTexto').textContent = t; }
 
 $('criar').onclick = () => {
   $('codigo').textContent = '····'; $('qr').innerHTML = ''; $('partilhar').disabled = true; $('partilhar').textContent = 'Enviar link';
@@ -181,6 +182,30 @@ $('partilhar').onclick = async () => {
     else { await navigator.clipboard.writeText(url); $('partilhar').textContent = 'Link copiado'; }
   } catch { /* cancelou */ }
 };
+// ---------- teste da ligação ----------
+const MARK = { ok: '✓', mau: '✕', aviso: '!', corre: '…' };
+let testing = false;
+async function test() {
+  if (testing) return; testing = true;
+  if (mode !== 'demo' || net) leave();
+  show('teste'); $('tVeredito').textContent = 'A testar. Demora uns 10 segundos.'; $('tRede').hidden = true; $('repetir').disabled = true; $('copiar').textContent = 'Enviar relatório'; $('tRelatorio').textContent = '';
+  const { verdict, net: code } = await runTests((id, s, t) => {
+    const li = $('t-' + id); li.dataset.s = s; li.querySelector('i').textContent = MARK[s]; li.querySelector('small').textContent = t;
+  }, window.__peerOptions);
+  $('tVeredito').textContent = verdict; $('tRede').hidden = !code; $('tCodigo').textContent = code;
+  $('tRelatorio').textContent = report(); $('repetir').disabled = false; testing = false;
+}
+for (const b of document.querySelectorAll('[data-teste]')) b.onclick = test;
+$('repetir').onclick = test;
+$('tVersao').textContent = 'versão ' + VERSION;
+$('copiar').onclick = async () => {
+  const text = report(); $('tRelatorio').textContent = text;
+  try {
+    if (navigator.share) return await navigator.share({ title: 'Relatório Wormhole', text });
+    await navigator.clipboard.writeText(text); $('copiar').textContent = 'Relatório copiado';
+  } catch (e) { if (e.name !== 'AbortError') $('copiar').closest('.cartao').querySelector('details').open = true; }
+};
+
 $('entrar').onclick = () => { $('campo').value = ''; $('ir').disabled = true; show('entrada'); $('campo').focus(); };
 $('campo').oninput = e => { e.target.value = cleanCode(e.target.value); $('ir').disabled = e.target.value.length < 4; };
 $('fCodigo').onsubmit = e => {

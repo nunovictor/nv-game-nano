@@ -33,7 +33,8 @@ button:focus-visible,input:focus-visible{outline:4px solid #1f8fff;outline-offse
 #cores{display:flex;justify-content:center;gap:12px}
 #cores button{width:46px;min-height:46px;padding:0;border-radius:50%;border:4px solid var(--ink);box-shadow:none}
 #cores button[aria-pressed=true]{border-color:#fff;outline:4px solid var(--ink);outline-offset:0}
-#som{align-self:center;width:auto;color:#fff;text-shadow:0 0 5px var(--ink),0 0 5px var(--ink),0 0 5px var(--ink)}
+.fundo{display:flex;justify-content:center;gap:20px}
+.fundo button{color:#fff;text-shadow:0 0 5px var(--ink),0 0 5px var(--ink),0 0 5px var(--ink)}
 .convite{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;align-items:center}.lado{display:grid;gap:12px;text-align:center;font-size:16px;line-height:1.25}.lado button{font-size:18px;padding:8px;background:#dbe9f5}
 .lugares{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:15px;font-weight:700}
 .lugares li::before{content:"";display:block;width:44px;height:44px;margin:0 auto 4px;border-radius:50%;background:var(--cor);border:4px solid var(--ink)}
@@ -46,6 +47,14 @@ button:focus-visible,input:focus-visible{outline:4px solid #1f8fff;outline-offse
 #rPlacar{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 #rPlacar li{display:grid;grid-template-columns:52px 1fr auto;align-items:center;border-radius:16px;padding:8px 14px;color:#fff;text-shadow:0 1px 3px rgba(29,34,51,.95)}
 #rPlacar b{grid-row:span 2;font:400 30px/1 "Lilita One",system-ui}#rPlacar span{font-size:19px;font-weight:700}#rPlacar small{font-size:16px;font-weight:700}#rPlacar em{grid-column:2/4;font-style:normal;font-size:14px}
+#tLista{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+#tLista li{display:grid;grid-template-columns:28px auto minmax(0,1fr);gap:10px;align-items:center;font-size:16px}
+#tLista i{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font:700 16px/1 system-ui;color:#fff;background:#6b7488}
+#tLista [data-s=ok] i{background:#147a52}#tLista [data-s=mau] i{background:#cf2a22}#tLista [data-s=aviso] i{background:var(--sol);color:var(--ink)}
+#tLista small{text-align:right;font-size:14px}
+#tCodigo{font:400 26px/1 "Lilita One",system-ui}
+summary{min-height:44px;line-height:44px;text-align:center;font-size:15px;cursor:pointer}
+pre{margin:0;max-height:240px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;user-select:text;-webkit-user-select:text;touch-action:pan-y}
 #sair{position:fixed;z-index:3;left:8px;top:calc(8px + env(safe-area-inset-top));width:44px;min-height:44px;padding:0;border-radius:50%;font-size:22px;box-shadow:none;opacity:.85}
 .dividido #sair{top:50%;margin-top:-22px;left:50%;margin-left:-22px}
 #aviso{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:10px 16px;white-space:nowrap;pointer-events:none}
@@ -61,7 +70,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #1f8fff;outline-offse
   <button class="forte" id="criar">Convidar jogadores</button>
   <button id="entrar">Tenho um código</button>
   <div class="par"><button id="mesmo">Dois no mesmo telemóvel</button><button id="cpu">Treinar contra robôs</button></div>
-  <button class="leve" id="som" aria-pressed="true">Som ligado</button>
+  <div class="fundo"><button class="leve" id="som" aria-pressed="true">Som ligado</button><button class="leve" data-teste>Testar ligação</button></div>
 </main>
 
 <section class="tela" id="convite" hidden><div class="cartao">
@@ -84,7 +93,24 @@ button:focus-visible,input:focus-visible{outline:4px solid #1f8fff;outline-offse
 </div></section>
 
 <section class="tela" id="erro" hidden><div class="cartao">
-  <h2>Não deu</h2><p id="eTexto"></p><button class="forte" data-volta>Voltar ao início</button>
+  <h2>Não deu</h2><p id="eTexto"></p><button class="forte" data-teste>Testar ligação</button><button class="leve" data-volta>Voltar ao início</button>
+</div></section>
+
+<section class="tela" id="teste" hidden><div class="cartao">
+  <h2>Teste da ligação</h2>
+  <ul id="tLista">
+    <li id="t-browser"><i></i><span>Browser</span><small></small></li>
+    <li id="t-net"><i></i><span>Internet</span><small></small></li>
+    <li id="t-servico"><i></i><span>Serviço das salas</span><small></small></li>
+    <li id="t-direto"><i></i><span>Ligação direta</span><small></small></li>
+    <li id="t-fora"><i></i><span>Caminho para fora</span><small></small></li>
+    <li id="t-ajuda"><i></i><span>Servidor de apoio</span><small></small></li>
+  </ul>
+  <p id="tRede" hidden>Código da rede: <b id="tCodigo"></b></p>
+  <p id="tVeredito" role="status"></p>
+  <button class="forte" id="copiar">Enviar relatório</button>
+  <div class="par"><button class="leve" id="repetir">Repetir</button><button class="leve" data-volta>Voltar</button></div>
+  <details><summary>Detalhes técnicos (<span id="tVersao"></span>)</summary><pre id="tRelatorio"></pre></details>
 </div></section>
 
 <section class="tela" id="resultado" hidden><div class="cartao">
@@ -96,6 +122,6 @@ button:focus-visible,input:focus-visible{outline:4px solid #1f8fff;outline-offse
 <div id="aviso" role="status" hidden></div>
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script type="module" src="js/main.js?v=2"></script>
+<script type="module" src="js/main.js?v=3"></script>
 </body>
 </html>

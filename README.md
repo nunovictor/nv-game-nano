@@ -18,9 +18,10 @@ Localmente: `python3 -m http.server`.
 
 ## Código
 
-Ao mudar ficheiros em `js/`, aumentar o `?v=` nos imports e no `index.html`, para os telemóveis não misturarem versões.
+Ao mudar ficheiros em `js/`, aumentar o `?v=` nos imports e no `index.html`, e o `VERSION` em `js/diag.js`, para os telemóveis não misturarem versões.
 
 - `js/world.js`: regras e pista. Cada telemóvel manda no seu carro e decide se foi atingido.
 - `js/net.js`: ligação direta em estrela, com quem cria a sala a retransmitir (WebRTC, com o servidor público do PeerJS só para os telemóveis se encontrarem).
+- `js/diag.js`: ecrã "Testar ligação", registo de eventos e relatório para depurar (sem IPs nem códigos de sala).
 - `js/draw.js`, `js/sound.js`, `js/main.js`: desenho, sons e ecrãs.
 - `vendor/`: PeerJS (MIT), qrcode-generator (MIT) e a fonte Lilita One (OFL).
