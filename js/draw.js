@@ -1,6 +1,7 @@
-import { LEN, entY, rng } from './world.js';
+import { LEN, entY, rng } from './world.js?v=2';
 
 export const COLORS = ['#f0433a', '#1f8fff', '#ffc21a', '#22b07d', '#ff7ab8'];
+export const NAMES = ['Vermelho', 'Azul', 'Amarelo', 'Verde', 'Rosa'];
 const INK = '#1d2233', FONT = '"Lilita One", system-ui, sans-serif';
 const TAU = Math.PI * 2;
 const BIOMES = [
@@ -122,7 +123,7 @@ export function drawView(g, w, p, vp, fx, { hud = true } = {}) {
     else if (s.k === 'missil') { if (s.dir < 0) g.rotate(Math.PI); g.rotate(-0.6); icon(g, 'missil', 1.15); }
     else icon(g, 'mina', 1.1);
   }, true);
-  for (const q of [...w.players].sort(a => a === p ? 1 : -1)) if (q.y > y0 && q.y < y1) at(q.y, q.o, () => {
+  for (const q of [...w.rivals(p), p]) if (q.y > y0 && q.y < y1) at(q.y, q.o, () => {
     g.rotate(Math.atan2(q.vo, Math.max(q.v, 260)) * 0.8 + (q.spin > 0 ? q.spin * 12 : 0));
     if (q.warp > 0) { const s = 1 - Math.sin(Math.min(1, q.warp / 0.7) * Math.PI / 2) * 0.8; g.scale(s, s); }
     if (q.imm > 0 && q.spin <= 0 && Math.floor(w.t * 14) & 1) g.globalAlpha = 0.45;
@@ -142,14 +143,14 @@ function text(g, s, x, y, size, c = '#fff', align = 'center') {
 }
 
 function drawHud(g, w, p, vp) {
-  const q = w.other(p), top = vp.split ? 14 : 14 + vp.top;
+  const rivals = w.rivals(p), top = vp.split ? 14 : 14 + vp.top;
   // Progresso dos dois até à meta
   const bx = 24, by = top + 62, bh = vp.h * (vp.split ? 0.9 : 0.6) - by;
   rr(g, bx - 5, by, 10, bh, 5, 'rgba(29,34,51,.55)');
   g.fillStyle = '#fff'; g.fillRect(bx - 9, by - 2, 18, 4);
-  for (const c of [q, p]) if (c) { const f = Math.min(1, Math.max(0, c.y / LEN)); disc(g, bx, by + bh * (1 - f), c === p ? 12 : 9, '#fff'); disc(g, bx, by + bh * (1 - f), c === p ? 9 : 6, c.color); }
-  const first = !q || w.ranking()[0] === p;
-  if (w.t > 0) text(g, first ? '1.º' : '2.º', vp.w - 20, top + 24, 42, first ? '#ffd23f' : '#fff', 'right');
+  for (const c of [...rivals, p]) { const f = Math.min(1, Math.max(0, c.y / LEN)); disc(g, bx, by + bh * (1 - f), c === p ? 12 : 9, '#fff'); disc(g, bx, by + bh * (1 - f), c === p ? 9 : 6, c.color); }
+  const place = w.ranking().indexOf(p) + 1, first = place === 1;
+  if (w.t > 0) text(g, place + '.º', vp.w - 20, top + 24, 42, first ? '#ffd23f' : '#fff', 'right');
 
   const b = button(vp), it = p.item;
   disc(g, b.x, b.y + 5, b.r, 'rgba(20,24,40,.35)'); disc(g, b.x, b.y, b.r, '#fff');
@@ -165,5 +166,5 @@ function drawHud(g, w, p, vp) {
     text(g, 'Arrasta para conduzir', vp.w * 0.4, hy - 40, 20); disc(g, hx, hy, 17, 'rgba(255,255,255,.9)'); disc(g, hx, hy, 9, '#f0433a');
   } else if (w.t < 0.9) text(g, 'Força!', vp.w / 2, m, 76, '#ffd23f');
   else if (p.fin !== null) text(g, 'Chegaste!', vp.w / 2, m, 58, '#ffd23f');
-  else if (q && q.fin !== null) text(g, 'Despacha-te! ' + Math.max(0, Math.ceil(q.fin + 10 - w.t)), vp.w / 2, m, 38);
+  else if (rivals.some(q => q.fin !== null)) text(g, 'Despacha-te! ' + Math.max(0, Math.ceil(Math.min(...rivals.filter(q => q.fin !== null).map(q => q.fin)) + 10 - w.t)), vp.w / 2, m, 38);
 }

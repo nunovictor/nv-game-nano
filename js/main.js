@@ -1,20 +1,21 @@
-import { World, LEN } from './world.js';
-import { COLORS, FX, button, drawView } from './draw.js';
-import { Net, cleanCode } from './net.js';
-import { sfx, unlock, mute, isMuted } from './sound.js';
+import { World, LEN } from './world.js?v=2';
+import { COLORS, NAMES, FX, button, drawView } from './draw.js?v=2';
+import { Net, cleanCode } from './net.js?v=2';
+import { sfx, unlock, mute, isMuted } from './sound.js?v=2';
 
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
 let W = 0, H = 0, world, fx, mode = 'demo', views = [], net = null, ended = false, startAt = 0;
-let score = [0, 0], wantAgain = [false, false], foeColor = COLORS[1], lastSend = 0, lastBeep = 4;
+let score = {}, room = [], myId = 'a', lastSend = 0, lastBeep = 4;
 const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* privado */ } } };
 let myColor = COLORS.includes(store.get('cor')) ? store.get('cor') : COLORS[0];
-const otherColor = c => COLORS.find(x => x !== c);
+const others = c => COLORS.filter(x => x !== c);
+const nameOf = c => NAMES[COLORS.indexOf(c)];
 
 // ---------- ecrãs ----------
 function show(id) {
   for (const s of document.querySelectorAll('.tela')) s.hidden = s.id !== id;
-  $('sair').hidden = mode === 'demo';
+  $('sair').hidden = mode === 'demo' || !!id;
 }
 function toast(t) { $('aviso').textContent = t; $('aviso').hidden = !t; }
 
@@ -27,7 +28,7 @@ function layout() {
   if (mode === 'mesmo') {
     const h = H / 2;
     views = [{ p: a, x: 0, y: h, w: W, h, safe, top: 0, split: true }, { p: b, x: 0, y: 0, w: W, h, safe: top, top: 0, split: true, flip: true }];
-  } else views = [{ p: mode === 'rede' && !net?.isHost ? b : a, x: 0, y: 0, w: W, h: H, safe, top }];
+  } else views = [{ p: mode === 'rede' ? world.players.find(p => p.id === myId) : a, x: 0, y: 0, w: W, h: H, safe, top }];
   document.body.classList.toggle('dividido', mode === 'mesmo');
 }
 addEventListener('resize', layout);
@@ -52,54 +53,68 @@ const nearestY = e => e.k === 'transito' ? e.y + 170 * (world.t - e.y / 500) : e
 const play = k => mode !== 'demo' && sfx[k]?.();
 
 function begin(m, seed, players) {
-  mode = m; ended = false; lastBeep = 4; fx = new FX(); wantAgain = [false, false];
+  mode = m; ended = false; lastBeep = 4; fx = new FX();
   world = new World(seed, players, { on: onEvent, send: x => net?.send(x) });
   layout(); toast('');
   if (m === 'demo') world.t = 0; else { show(null); wakeLock(); }
 }
 const seed = () => Math.floor(Math.random() * 1e9);
-function demo() {
-  score = [0, 0];
-  begin('demo', seed(), [{ id: 'a', local: true, bot: 0.95, color: myColor }, { id: 'b', local: true, bot: 0.98, color: otherColor(myColor) }]);
-}
+const bots = () => [0.98, 0.95, 0.92].map((b, i) => ({ id: 'bcd'[i], local: true, bot: b, color: others(myColor)[i] }));
+function demo() { begin('demo', seed(), [{ id: 'a', local: true, bot: 0.95, color: myColor }, ...bots()]); }
 function local(m) {
-  begin(m, seed(), [{ id: 'a', local: true, color: myColor }, { id: 'b', local: true, bot: m === 'cpu' ? 0.95 : 0, color: otherColor(myColor) }]);
+  begin(m, seed(), [{ id: 'a', local: true, color: myColor }, ...(m === 'cpu' ? bots() : [{ id: 'b', local: true, color: others(myColor)[0] }])]);
 }
-function online(s, at) {
-  const h = net.isHost, foe = foeColor === myColor ? otherColor(myColor) : foeColor;
-  startAt = at;
-  begin('rede', s, [{ id: 'a', local: h, color: h ? myColor : foe }, { id: 'b', local: !h, color: h ? foe : myColor }]);
+function online(m) {
+  startAt = m.at; score = { ...m.pts };
+  begin('rede', m.s, m.ps.map(p => ({ id: p.id, local: p.id === myId, color: p.c })));
 }
 function hostStart() {
-  const s = seed(), at = Date.now() + 4000;
-  net.send({ t: 'start', s, at }); online(s, at);
+  for (const p of [...room]) if (p.id !== 'a' && net.quiet(p.id) > 8000) net.drop(p.id);
+  if (room.length < 2) return hostLobby();
+  const m = { t: 'start', s: seed(), at: Date.now() + 4000, ps: room, pts: score };
+  net.send(m); online(m);
 }
 async function wakeLock() { try { await navigator.wakeLock?.request('screen'); } catch { /* sem suporte */ } }
 
+const el = (tag, txt, cls) => { const e = document.createElement(tag); e.textContent = txt; if (cls) e.className = cls; return e; };
 function finish() {
   ended = true;
-  const [first, second] = world.ranking(), tie = first.fin !== null && first.fin === second.fin;
-  if (!tie) score[world.players.indexOf(first)]++;
-  const me = views[0].p, i = world.players.indexOf(me), won = first === me;
-  const names = { mesmo: ['Baixo', 'Cima'], cpu: ['Tu', 'Robô'], rede: i ? ['Outro', 'Tu'] : ['Tu', 'Outro'] }[mode];
-  $('rTitulo').textContent = tie ? 'Empate!' : mode === 'mesmo' ? `Ganhou o de ${won ? 'baixo' : 'cima'}!` : won ? 'Ganhaste!' : 'Quase! Outra?';
-  const order = mode === 'rede' && i ? [1, 0] : [0, 1];
-  $('rPlacar').replaceChildren(...order.map(n => {
-    const p = world.players[n], d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span'), t = document.createElement('small');
-    d.style.background = p.color; b.textContent = score[n]; s.textContent = names[n];
-    t.textContent = p.fin === null ? 'não acabou' : p.fin.toFixed(2).replace('.', ',') + ' s';
-    d.append(s, b, t); return d;
+  const order = world.ranking(), first = order[0], tie = first.fin !== null && first.fin === order[1]?.fin;
+  if (!tie) score[first.id] = (score[first.id] || 0) + 1;
+  const me = views[0].p, won = first === me, place = order.indexOf(me) + 1;
+  $('rTitulo').textContent = tie ? 'Empate!' : mode === 'mesmo' ? `Ganhou o de ${won ? 'baixo' : 'cima'}!` : won ? 'Ganhaste!' : `Ficaste em ${place}.º`;
+  $('rPlacar').replaceChildren(...order.map((p, i) => {
+    const li = el('li', ''), n = score[p.id] || 0;
+    li.style.background = p.color;
+    li.append(el('b', i + 1 + '.º'), el('span', mode === 'mesmo' ? (p.id === 'a' ? 'Baixo' : 'Cima') : p === me ? 'Tu' : nameOf(p.color)),
+      el('small', p.fin === null ? 'não acabou' : p.fin.toFixed(2).replace('.', ',') + ' s'), el('em', n === 1 ? '1 vitória' : n + ' vitórias'));
+    return li;
   }));
-  $('outra').disabled = false; $('outra').textContent = 'Outra corrida';
-  play(won || mode === 'mesmo' ? 'ganhou' : 'perdeu'); show('resultado');
+  const guest = mode === 'rede' && !net.isHost;
+  $('outra').disabled = guest; $('outra').textContent = guest ? 'À espera da próxima…' : 'Outra corrida';
+  toast(''); play(won || mode === 'mesmo' ? 'ganhou' : 'perdeu'); show('resultado');
 }
-$('outra').onclick = () => {
-  if (mode !== 'rede') return local(mode);
-  net.send({ t: 'again' }); wantAgain[0] = true;
-  $('outra').disabled = true; $('outra').textContent = 'À espera do outro…';
-  tryAgain();
-};
-const tryAgain = () => { if (net?.isHost && wantAgain[0] && wantAgain[1]) hostStart(); };
+$('outra').onclick = () => mode === 'rede' ? hostStart() : local(mode);
+
+// ---------- sala ----------
+function drawRoom() {
+  for (const ul of document.querySelectorAll('.lugares')) ul.replaceChildren(...[0, 1, 2, 3].map(i => {
+    const p = room[i], li = el('li', p ? (p.id === myId ? 'Tu' : nameOf(p.c)) : 'Livre', p ? '' : 'livre');
+    if (p) li.style.setProperty('--cor', p.c);
+    return li;
+  }));
+  $('comecar').disabled = room.length < 2;
+  $('comecar').textContent = room.length < 2 ? 'À espera de jogadores…' : `Começar com ${room.length}`;
+}
+function hostLobby() { demo(); drawRoom(); show('convite'); }
+function guestLobby(inside, racing) {
+  $('aTitulo').textContent = inside ? 'Estás na sala!' : 'A ligar…';
+  $('aTexto').textContent = !inside ? 'À procura da sala.' : racing ? 'Há uma corrida a decorrer. Entras na próxima.' : 'A corrida começa quando quem criou a sala carregar em Começar.';
+  $('aLugares').hidden = !inside;
+}
+$('comecar').onclick = () => { unlock(); hostStart(); };
+/** Só quem criou a sala: diz a todos quem está. */
+function tellRoom() { drawRoom(); for (const p of room) if (p.id !== 'a') net.send({ t: 'sala', tu: p.id, ps: room, r: mode === 'rede' && !ended }, p.id); }
 
 // ---------- rede ----------
 function leave(back = 'inicio') {
@@ -108,7 +123,7 @@ function leave(back = 'inicio') {
   demo(); show(back);
 }
 function connect() {
-  unlock(); net?.close(); score = [0, 0];
+  unlock(); net?.close(); score = {}; room = [];
   const n = net = new Net({
     code(code) {
       const url = location.href.split('#')[0] + '#' + code;
@@ -117,22 +132,36 @@ function connect() {
       $('qr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 8, scalable: true });
       $('partilhar').disabled = false;
     },
-    open() { if (net === n) n.send({ t: 'ola', c: myColor }); },
-    msg(m) {
+    open() { if (net === n && !n.isHost) n.send({ t: 'ola', c: myColor }); },
+    msg(m, id) {
       if (net !== n) return;
-      if (m.t === 'ola') {
-        if (COLORS.includes(m.c)) foeColor = m.c;
-        // Quem cria a sala responde e dá a partida; quem entra só guarda a cor.
-        if (n.isHost) { n.send({ t: 'ola', c: myColor }); score = [0, 0]; hostStart(); }
-      } else if (m.t === 'start') online(m.s, m.at);
-      else if (m.t === 'again') { wantAgain[1] = true; if (!wantAgain[0]) $('outra').textContent = 'O outro quer desforra!'; tryAgain(); }
+      if (m.t === 'ola' && n.isHost) {
+        // Cada um fica com a cor que escolheu, ou com a primeira livre.
+        room = room.filter(p => p.id !== id);
+        const free = COLORS.filter(c => !room.some(p => p.c === c));
+        room.push({ id, c: free.includes(m.c) ? m.c : free[0] }); room.sort((a, b) => a.id < b.id ? -1 : 1);
+        tellRoom(); play('premio');
+      } else if (m.t === 'sala' && !n.isHost) {
+        myId = m.tu; room = m.ps; drawRoom();
+        if (mode !== 'rede') { guestLobby(true, m.r); show('aligar'); }
+      } else if (m.t === 'start' && !n.isHost) online(m);
+      else if (m.t === 'saiu' && !n.isHost) { if (mode === 'rede') world.remove(m.id); }
+      else if (m.t === 'cheia') fail('A sala já está cheia: jogam 4 no máximo.');
       else if (mode === 'rede') world.recv(m);
     },
-    close() { if (net === n) fail('O outro telemóvel saiu do jogo.'); },
+    close(id) {
+      if (net !== n) return;
+      if (!n.isHost) return fail('A ligação à sala caiu, ou quem a criou saiu do jogo.');
+      room = room.filter(p => p.id !== id); delete score[id];
+      n.send({ t: 'saiu', id });
+      if (mode === 'rede') world.remove(id);
+      tellRoom();
+      if (mode === 'rede' && room.length < 2) { hostLobby(); toast('Não ficou mais ninguém na sala'); setTimeout(() => mode === 'demo' && toast(''), 3000); }
+    },
     error(k) {
       if (net === n) fail({
-        sala: 'Não encontrei essa sala. Confirma o código e vê se o outro telemóvel ainda está no ecrã do convite.',
-        tempo: 'Os telemóveis não se conseguiram ligar. Liguem os dois ao mesmo Wi-Fi e tentem de novo, ou joguem no mesmo telemóvel.',
+        sala: 'Não encontrei essa sala. Confirma o código e vê se o outro telemóvel ainda tem o jogo aberto.',
+        tempo: 'Os telemóveis não se conseguiram ligar. Liguem-se todos ao mesmo Wi-Fi e tentem de novo.',
         rede: 'Não consegui ligar à Internet. Verifica a ligação e tenta de novo.',
       }[k]);
     },
@@ -142,8 +171,8 @@ function connect() {
 function fail(t) { leave('erro'); $('eTexto').textContent = t; }
 
 $('criar').onclick = () => {
-  $('codigo').textContent = '····'; $('qr').innerHTML = ''; $('partilhar').disabled = true; $('partilhar').textContent = 'Enviar convite';
-  show('convite'); connect().host();
+  $('codigo').textContent = '····'; $('qr').innerHTML = ''; $('partilhar').disabled = true; $('partilhar').textContent = 'Enviar link';
+  connect().host(); myId = 'a'; room = [{ id: 'a', c: myColor }]; drawRoom(); show('convite');
 };
 $('partilhar').onclick = async () => {
   const url = $('codigo').dataset.url;
@@ -156,18 +185,18 @@ $('entrar').onclick = () => { $('campo').value = ''; $('ir').disabled = true; sh
 $('campo').oninput = e => { e.target.value = cleanCode(e.target.value); $('ir').disabled = e.target.value.length < 4; };
 $('fCodigo').onsubmit = e => {
   e.preventDefault(); const c = cleanCode($('campo').value); if (c.length < 4) return;
-  $('campo').blur(); show('aligar'); connect().join(c);
+  $('campo').blur(); guestLobby(false); show('aligar'); connect().join(c);
 };
-$('mesmo').onclick = () => { unlock(); score = [0, 0]; local('mesmo'); };
-$('cpu').onclick = () => { unlock(); score = [0, 0]; local('cpu'); };
+$('mesmo').onclick = () => { unlock(); score = {}; local('mesmo'); };
+$('cpu').onclick = () => { unlock(); score = {}; local('cpu'); };
 $('sair').onclick = () => leave();
 for (const b of document.querySelectorAll('[data-volta]')) b.onclick = () => leave();
 $('som').onclick = () => { mute(!isMuted()); $('som').textContent = isMuted() ? 'Som desligado' : 'Som ligado'; $('som').setAttribute('aria-pressed', !isMuted()); };
 
 COLORS.forEach((c, i) => {
   const b = document.createElement('button');
-  b.style.background = c; b.setAttribute('aria-label', 'Cor do carro: ' + ['vermelho', 'azul', 'amarelo', 'verde', 'rosa'][i]);
-  b.onclick = () => { myColor = c; store.set('cor', c); mark(); if (mode === 'demo') { world.players[0].color = c; world.players[1].color = otherColor(c); } };
+  b.style.background = c; b.setAttribute('aria-label', 'Cor do carro: ' + NAMES[i]);
+  b.onclick = () => { myColor = c; store.set('cor', c); mark(); if (mode === 'demo') world.players.forEach((p, i) => { p.color = i ? others(c)[i - 1] : c; }); };
   $('cores').append(b);
 });
 const mark = () => [...$('cores').children].forEach((b, i) => b.setAttribute('aria-pressed', COLORS[i] === myColor));
@@ -223,10 +252,11 @@ function frame(now) {
     const c = Math.ceil(-world.t); if (c < lastBeep && c >= 0) { lastBeep = c; play(c ? 'bip' : 'partida'); }
   }
   if (mode === 'rede') {
-    if (now - lastSend > 33) { lastSend = now; net.send(world.state(views[0].p)); }
-    const quiet = Date.now() - net.lastSeen;
-    if (quiet > 15000) return fail('A ligação ao outro telemóvel caiu.');
-    if (!ended) toast(quiet > 2000 ? 'À espera do outro telemóvel…' : '');
+    if (now - lastSend > (world.players.length > 2 ? 48 : 33)) { lastSend = now; net.send(world.state(views[0].p)); }
+    const peers = net.isHost ? world.rivals(views[0].p).map(p => p.id) : ['a'], slow = peers.filter(id => net.quiet(id) > 2000);
+    for (const id of slow) if (net?.quiet(id) > 15000) net.drop(id);
+    if (mode !== 'rede') return;
+    if (!ended) toast(slow.length ? 'Ligação fraca, à espera…' : '');
   }
   for (const v of views) drawView(g, world, v.p, v, fx, { hud: mode !== 'demo' });
   if (mode === 'mesmo') { g.fillStyle = '#1d2233'; g.fillRect(0, H / 2 - 3, W, 6); }
@@ -234,7 +264,11 @@ function frame(now) {
 }
 
 demo(); layout();
-const invited = cleanCode(location.hash.slice(1));
-if (invited.length === 4) { $('campo').value = invited; $('ir').disabled = false; $('ir').textContent = 'Entrar na corrida'; show('entrada'); } else show('inicio');
+function openInvite() {
+  const c = cleanCode(location.hash.slice(1)); if (c.length < 4) return false;
+  $('campo').value = c; $('ir').disabled = false; $('ir').textContent = 'Entrar na corrida'; show('entrada'); return true;
+}
+addEventListener('hashchange', () => { if (!net && mode === 'demo') openInvite(); });
+if (!openInvite()) show('inicio');
 requestAnimationFrame(frame);
 window.__jogo = { get world() { return world; }, get mode() { return mode; } };

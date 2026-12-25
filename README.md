@@ -1,15 +1,15 @@
 # Wormhole
 
-Corrida de carros vista de cima, com tiros e portais, para dois jogadores em dois telemóveis. Corre no browser, sem instalar nada.
+Corrida de carros vista de cima, com tiros e portais, para 2 a 4 jogadores, cada um no seu telemóvel. Corre no browser, sem instalar nada.
 
 ## Jogar
 
-1. Num telemóvel: **Convidar jogador**. No outro: ler o QR code (ou escrever o código) e **Entrar na corrida**.
+1. Num telemóvel: **Convidar jogadores**. Nos outros (até 3): ler o QR code ou escrever o código e **Entrar na corrida**. Quem criou a sala carrega em **Começar**.
 2. Arrastar o dedo para conduzir. O carro acelera sozinho.
 3. O botão redondo dispara. Depois de apanhar uma caixa **?**, usa o que saiu: míssil, mina, turbo ou escudo.
 4. Os portais em espiral saltam uma parte da pista. Há sempre um caixote à frente: rebenta-o a tiro.
 
-Também dá para dois no mesmo telemóvel e para treinar contra o robô. No computador: setas e espaço (segundo jogador: A/D e W).
+Também dá para dois no mesmo telemóvel e para treinar contra três robôs. No computador: setas e espaço (segundo jogador: A/D e W).
 
 ## Publicar
 
@@ -18,7 +18,9 @@ Localmente: `python3 -m http.server`.
 
 ## Código
 
+Ao mudar ficheiros em `js/`, aumentar o `?v=` nos imports e no `index.html`, para os telemóveis não misturarem versões.
+
 - `js/world.js`: regras e pista. Cada telemóvel manda no seu carro e decide se foi atingido.
-- `js/net.js`: ligação direta (WebRTC, com o servidor público do PeerJS só para os telemóveis se encontrarem).
+- `js/net.js`: ligação direta em estrela, com quem cria a sala a retransmitir (WebRTC, com o servidor público do PeerJS só para os telemóveis se encontrarem).
 - `js/draw.js`, `js/sound.js`, `js/main.js`: desenho, sons e ecrãs.
 - `vendor/`: PeerJS (MIT), qrcode-generator (MIT) e a fonte Lilita One (OFL).

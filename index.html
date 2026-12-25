@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Wormhole</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
-<meta name="description" content="Corrida de carros com tiros e portais, para dois jogadores em dois telemóveis.">
+<meta name="description" content="Corrida de carros com tiros e portais, para 2 a 4 jogadores, cada um no seu telemóvel.">
 <meta name="theme-color" content="#1d2233">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <style>
@@ -34,17 +34,22 @@ button:focus-visible,input:focus-visible{outline:4px solid #1f8fff;outline-offse
 #cores button{width:46px;min-height:46px;padding:0;border-radius:50%;border:4px solid var(--ink);box-shadow:none}
 #cores button[aria-pressed=true]{border-color:#fff;outline:4px solid var(--ink);outline-offset:0}
 #som{align-self:center;width:auto;color:#fff;text-shadow:0 0 5px var(--ink),0 0 5px var(--ink),0 0 5px var(--ink)}
-#qr{width:min(100%,28vh,240px);aspect-ratio:1;margin:auto}#qr svg{width:100%;height:100%;display:block}
-#codigo,#campo{font-size:54px;letter-spacing:.14em;text-indent:.14em;line-height:1;text-align:center}
+.convite{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:10px;align-items:center}.lado{display:grid;gap:12px;text-align:center;font-size:16px;line-height:1.25}.lado button{font-size:18px;padding:8px;background:#dbe9f5}
+.lugares{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center;font-size:15px;font-weight:700}
+.lugares li::before{content:"";display:block;width:44px;height:44px;margin:0 auto 4px;border-radius:50%;background:var(--cor);border:4px solid var(--ink)}
+.lugares .livre{font-weight:400}.lugares .livre::before{background:none;border-style:dashed;opacity:.45}
+#qr{aspect-ratio:1}#qr svg{width:100%;height:100%;display:block}
+#codigo{font-size:34px}#campo{font-size:54px}
+#codigo,#campo{letter-spacing:.14em;text-indent:.14em;line-height:1;text-align:center}
 #campo{width:100%;border:4px solid var(--ink);border-radius:18px;padding:12px 0;text-transform:uppercase;color:var(--ink);background:#fff;user-select:text;-webkit-user-select:text}
 #fCodigo{display:grid;gap:16px}
-#rPlacar{display:grid;grid-template-columns:1fr 1fr;gap:12px}
-#rPlacar div{display:grid;justify-items:center;border-radius:18px;padding:12px;color:#fff;text-shadow:0 1px 3px rgba(29,34,51,.9)}
-#rPlacar b{font:400 60px/1 "Lilita One",system-ui}#rPlacar span{font-size:18px;font-weight:700}#rPlacar small{font-size:15px}
+#rPlacar{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+#rPlacar li{display:grid;grid-template-columns:52px 1fr auto;align-items:center;border-radius:16px;padding:8px 14px;color:#fff;text-shadow:0 1px 3px rgba(29,34,51,.95)}
+#rPlacar b{grid-row:span 2;font:400 30px/1 "Lilita One",system-ui}#rPlacar span{font-size:19px;font-weight:700}#rPlacar small{font-size:16px;font-weight:700}#rPlacar em{grid-column:2/4;font-style:normal;font-size:14px}
 #sair{position:fixed;z-index:3;left:8px;top:calc(8px + env(safe-area-inset-top));width:44px;min-height:44px;padding:0;border-radius:50%;font-size:22px;box-shadow:none;opacity:.85}
 .dividido #sair{top:50%;margin-top:-22px;left:50%;margin-left:-22px}
 #aviso{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:10px 16px;white-space:nowrap;pointer-events:none}
-@media(max-height:620px){.cartao{padding:16px;gap:9px}h2{font-size:27px}#codigo{font-size:44px}}
+@media(max-height:620px){.cartao{padding:16px;gap:9px}h2{font-size:27px}}
 </style>
 </head>
 <body>
@@ -53,20 +58,18 @@ button:focus-visible,input:focus-visible{outline:4px solid #1f8fff;outline-offse
 <main class="tela" id="inicio" hidden>
   <h1>Wormhole</h1>
   <div id="cores" role="group" aria-label="Cor do teu carro"></div>
-  <button class="forte" id="criar">Convidar jogador</button>
+  <button class="forte" id="criar">Convidar jogadores</button>
   <button id="entrar">Tenho um código</button>
-  <div class="par"><button id="mesmo">Dois no mesmo telemóvel</button><button id="cpu">Treinar contra o robô</button></div>
+  <div class="par"><button id="mesmo">Dois no mesmo telemóvel</button><button id="cpu">Treinar contra robôs</button></div>
   <button class="leve" id="som" aria-pressed="true">Som ligado</button>
 </main>
 
 <section class="tela" id="convite" hidden><div class="cartao">
-  <h2>Lê com o outro telemóvel</h2>
-  <div id="qr"></div>
-  <p>ou escreve lá este código</p>
-  <div id="codigo">····</div>
-  <button class="forte" id="partilhar">Enviar convite</button>
-  <p>A corrida começa quando o outro entrar.</p>
-  <button class="leve" data-volta>Voltar</button>
+  <h2>Convida até 3 jogadores</h2>
+  <div class="convite"><div id="qr"></div><div class="lado"><span>Lê o QR ou escreve o código</span><div id="codigo">····</div><button id="partilhar">Enviar link</button></div></div>
+  <ul class="lugares"></ul>
+  <button class="forte" id="comecar" disabled>À espera de jogadores…</button>
+  <button class="leve" data-volta>Fechar sala</button>
 </div></section>
 
 <section class="tela" id="entrada" hidden><div class="cartao">
@@ -77,7 +80,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #1f8fff;outline-offse
 </div></section>
 
 <section class="tela" id="aligar" hidden><div class="cartao">
-  <h2>A ligar…</h2><p>À procura do outro telemóvel.</p><button class="leve" data-volta>Cancelar</button>
+  <h2 id="aTitulo">A ligar…</h2><ul class="lugares" id="aLugares" hidden></ul><p id="aTexto"></p><button class="leve" data-volta>Sair</button>
 </div></section>
 
 <section class="tela" id="erro" hidden><div class="cartao">
@@ -85,7 +88,7 @@ button:focus-visible,input:focus-visible{outline:4px solid #1f8fff;outline-offse
 </div></section>
 
 <section class="tela" id="resultado" hidden><div class="cartao">
-  <h2 id="rTitulo"></h2><div id="rPlacar"></div>
+  <h2 id="rTitulo"></h2><ol id="rPlacar"></ol>
   <button class="forte" id="outra">Outra corrida</button><button class="leve" data-volta>Sair</button>
 </div></section>
 
@@ -93,6 +96,6 @@ button:focus-visible,input:focus-visible{outline:4px solid #1f8fff;outline-offse
 <div id="aviso" role="status" hidden></div>
 <script src="vendor/peerjs.min.js"></script>
 <script src="vendor/qrcode.js"></script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="js/main.js?v=2"></script>
 </body>
 </html>

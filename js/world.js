@@ -65,12 +65,19 @@ export class World {
     this.track = makeTrack(seed);
     this.send = send; this.on = on;
     this.t = -3.5; this.gone = new Map(); this.shots = []; this.nShot = 0; this.seq = 0;
+    const grid = i => players.length > 2 ? (i - (players.length - 1) / 2) * 52 : i ? 50 : -50;
     this.players = players.map((p, i) => ({
-      ...p, y: 0, o: i ? 50 : -50, ot: i ? 50 : -50, v: 0, vo: 0, spin: 0, stun: 0, imm: 0, turbo: 0,
+      ...p, y: 0, o: grid(i), ot: grid(i), v: 0, vo: 0, spin: 0, stun: 0, imm: 0, turbo: 0,
       shield: 0, item: null, ammo: AMMO, cd: 0, fin: null, warp: 0, shake: 0, think: 0, net: null, lastSeq: -1,
     }));
   }
-  other(p) { return this.players.find(q => q !== p); }
+  rivals(p) { return this.players.filter(q => q !== p); }
+  remove(id) { this.players = this.players.filter(p => p.id !== id); }
+  /** Alvo do míssil: o mais próximo à frente ou, para quem vai em primeiro, o mais próximo atrás. */
+  target(p) {
+    const r = this.rivals(p).filter(q => q.fin === null), d = q => Math.abs(q.y - p.y), front = r.filter(q => q.y >= p.y);
+    return (front.length ? front : r).sort((a, b) => d(a) - d(b))[0];
+  }
   isGone(e) { const u = this.gone.get(e.id); return u !== undefined && this.t < u; }
 
   /** Arrastar o dedo: d em unidades do mundo. */
@@ -86,6 +93,7 @@ export class World {
       const kind = k || 'laser';
       const s = { id: p.id + this.nShot++, own: p.id, k: kind, o: p.o, t: this.t,
         y: p.y + (kind === 'mina' ? -55 : 45), v: kind === 'mina' ? 0 : kind === 'missil' ? 1000 : p.v + 1000 };
+      if (kind === 'missil') s.to = this.target(p)?.id;
       this.addShot(s); this.send({ t: 'shot', s });
     }
     p.item = null; p.cd = 0.28;
@@ -109,7 +117,7 @@ export class World {
   }
 
   recv(m) {
-    const r = this.players.find(p => !p.local); if (!r) return;
+    const r = this.players.find(p => p.id === m.f && !p.local); if (!r) return;
     if (m.t === 's') {
       if (m.n <= r.lastSeq) return;
       r.lastSeq = m.n; r.net = m;
@@ -152,11 +160,11 @@ export class World {
     p.shake = Math.max(0, p.shake - dt * 3);
     p.ammo = Math.min(AMMO, p.ammo + dt / 0.9);
     if (this.t < 0) { p.o = p.ot = clamp(p.ot, -100, 100); return; }
-    const T = this.track, q = this.other(p), racing = p.fin === null;
+    const T = this.track, rivals = this.rivals(p), racing = p.fin === null;
     if (p.bot && racing) this.think(p, dt);
 
     // Quem vai atrás anda um bocadinho mais, para a corrida ser renhida.
-    const gap = q ? q.y - p.y : 0;
+    const gap = rivals.length ? Math.max(...rivals.map(q => q.y)) - p.y : 0;
     let max = MAX_V * (1 + clamp(gap / 6000, 0, 0.14)) * (p.bot || 1);
     const grass = Math.abs(p.o) > T.hw(p.y) + 4;
     if (p.turbo > 0) max = 840; else if (grass) max = 270;
@@ -178,7 +186,8 @@ export class World {
     }
     if (!racing) return;
 
-    if (q && q.fin === null && Math.abs(q.y - p.y) < 62 && Math.abs(q.o - p.o) < 34) {
+    const q = rivals.find(q => q.fin === null && Math.abs(q.y - p.y) < 62 && Math.abs(q.o - p.o) < 34);
+    if (q) {
       const s = p.o === q.o ? (p.id < q.id ? -1 : 1) : Math.sign(p.o - q.o);
       p.ot = clamp(p.o + s * 26, -215, 215);
       if (!p.bump) this.on('toque', p); p.bump = 1;
@@ -215,21 +224,22 @@ export class World {
   moveShots(dt) {
     const keep = [];
     for (const s of this.shots) {
-      const foe = this.players.find(p => p.id !== s.own), age = this.t - s.born;
-      if (s.k === 'missil' && foe) {
-        const d = foe.y - s.y; s.dir = Math.sign(d) || 1;
+      const age = this.t - s.born, aim = s.to && this.players.find(p => p.id === s.to && p.fin === null);
+      if (aim) {
+        const d = aim.y - s.y; s.dir = Math.sign(d) || 1;
         s.y += s.dir * Math.min(Math.abs(d), s.v * dt);
-        s.o += clamp(foe.o - s.o, -260 * dt, 260 * dt);
+        s.o += clamp(aim.o - s.o, -260 * dt, 260 * dt);
       } else s.y += s.v * dt;
       if (age > (s.k === 'laser' ? 0.85 : s.k === 'missil' ? 5 : 40)) continue;
       let dead = false;
-      if (foe && foe.local && foe.fin === null && foe.imm <= 0 && foe.warp <= 0 &&
-          Math.abs(foe.y - s.y) < 44 && Math.abs(foe.o - s.o) < 30) {
+      const foe = this.players.find(p => p.id !== s.own && p.local && p.fin === null && p.imm <= 0 && p.warp <= 0 &&
+        Math.abs(p.y - s.y) < 44 && Math.abs(p.o - s.o) < 30);
+      if (foe) {
         const b = foe.shield > 0;
         this.hurt(foe, s.k); this.send({ t: 'hit', id: s.id, k: s.k, b }); dead = true;
       }
       const own = this.players.find(p => p.id === s.own);
-      if (!dead && s.k === 'laser' && own.local) for (const e of this.track.ents) {
+      if (!dead && s.k === 'laser' && own?.local) for (const e of this.track.ents) {
         if (!['caixote', 'transito', 'rocha'].includes(e.k) || this.isGone(e)) continue;
         if (Math.abs(entY(e, this.t) - s.y) < 36 && Math.abs(e.o - s.o) < 30) {
           dead = true;
@@ -260,7 +270,7 @@ export class World {
         if (c < cost) { cost = c; best = o; }
       }
       p.aim = best;
-      const q = this.other(p), d = q ? q.y - p.y : 0;
+      const q = this.target(p), d = q ? q.y - p.y : 0;
       if (Math.random() < 0.07 && (p.item === 'turbo' || p.item === 'escudo' || (p.item === 'mina' && d < 0) || (p.item === 'missil' && Math.abs(d) < 2500))) this.fire(p);
       else if (!p.item && Math.random() < 0.12 && d > 40 && d < 650 && Math.abs(q.o - p.o) < 40) this.fire(p);
     }
