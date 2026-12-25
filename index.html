@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Jogo do impostor</title>
+<meta name="claude:search" content="Jogo de festa em português para 3 a 20 pessoas com um só telemóvel. Escrevem-se os nomes, escolhe-se o número de impostores e se há dica, e cada jogador abre em segredo uma lata de sardinhas para ver a palavra ou descobrir que é impostor. Visual ilustrado de lata de conservas. Parecido com Spyfall, Undercover ou palavra secreta.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Cabin:wght@500;700&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7c325,#113a5a);--ink:light-dark(#1c1b2e,#fff3cf);--soft:light-dark(#ffe083,#1c5078);
+--red:#c5281a;--deep:#8f1a10;--oil:#e9a21b;--fish:#1c1b2e}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 17px/1.5 Cabin,"Trebuchet MS",sans-serif;overflow-x:clip}
+main{min-height:100%;max-width:1000px;margin:auto;padding:20px max(16px,4vw);display:flex;flex-direction:column}
+h1,h2,.big{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;line-height:1.08;margin:0;text-wrap:balance;overflow-wrap:anywhere}
+h1{font-size:clamp(32px,7vw,50px)}h2{font-size:clamp(28px,6.5vw,42px)}
+p{margin:8px 0 0;max-width:52ch}
+button,input{font:inherit;color:inherit}
+button{min-height:48px;border:0;border-radius:12px;padding:10px 18px;font-weight:700;cursor:pointer;background:var(--soft)}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.go{background:var(--red);color:#fff;width:100%;font-size:19px;min-height:58px;box-shadow:0 4px 0 var(--deep)}
+.go:active:not(:disabled){transform:translateY(3px);box-shadow:0 1px 0 var(--deep)}
+.link{background:none;text-decoration:underline;text-underline-offset:3px}
+
+/* a lata */
+.tin{position:relative;border-radius:34px;padding:14px;background:linear-gradient(160deg,#f4f6f7,#a9b4bb 45%,#dfe5e8 60%,#8d9aa3);box-shadow:0 10px 0 var(--deep),0 18px 0 rgb(0 0 0/.18)}
+.in{position:relative;border-radius:22px;background:linear-gradient(#d98d10,var(--oil));box-shadow:inset 0 8px 0 rgb(80 40 0/.28);padding:20px 12px 14px;overflow:hidden;min-height:250px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.f{display:flex;height:48px;color:var(--fish);filter:drop-shadow(0 3px 0 rgb(80 40 0/.3))}
+.f svg{flex:none;height:48px;display:block;overflow:visible}
+.f>div{flex:1;display:flex;align-items:center;margin:0 -1px;background:linear-gradient(#2f5f86 0 16%,#7fa6bf 30%,#dfeaf0 46%,#fff 78%,#c3d2da)}
+.f b{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 4px 0;font-size:18px}
+.f button{background:none;width:44px;padding:8px 0 0;flex:none;color:var(--fish);font-size:22px;line-height:1}
+.f button:focus-visible{outline-color:var(--fish);outline-offset:-4px}
+.f.ghost{opacity:.3;filter:none}
+.f.wide{width:88%}.f.wide:nth-child(even){margin-left:auto}
+
+/* preparação */
+.setup{display:grid;gap:22px 40px;margin-top:20px}
+@media(min-width:760px){.setup{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}}
+form{display:flex;gap:8px}
+input[type=text]{flex:1;width:100%;height:52px;border:2px solid var(--ink);border-radius:12px;background:light-dark(#fff,#0b2a43);padding:0 14px;font-size:17px}
+label,.lab{font-weight:700}
+::placeholder{color:inherit;opacity:.65}
+.tin{margin-bottom:18px}
+#msg{min-height:1.5em;margin:6px 0 10px}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 0;border-top:2px solid var(--ink)}
+.opt small{display:block;font-size:15px;font-weight:500}
+.step{display:flex;align-items:center;gap:6px;flex:none}
+.step button{width:48px;padding:0;font-size:24px}
+.step output{font:28px "Bowlby One",Impact,sans-serif;width:36px;text-align:center}
+#hint{appearance:none;flex:none;width:68px;height:40px;margin:0;border-radius:20px;border:2px solid var(--ink);background:var(--soft);position:relative;cursor:pointer}
+#hint::after{content:"";position:absolute;inset:4px auto 4px 4px;width:28px;border-radius:50%;background:var(--ink);transition:transform .15s}
+#hint:checked{background:var(--red)}#hint:checked::after{transform:translateX(28px);background:#fff}
+
+/* ecrã reservado */
+.one{max-width:480px;width:100%;margin:auto;display:grid;gap:22px;padding-block:8px}
+.one .link{justify-self:center}
+#can{display:block;width:100%;text-align:center;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;font-weight:500}
+#can .in{display:grid;place-items:center;height:min(48vh,330px);min-height:240px;padding:44px 16px 16px;color:var(--fish)}
+#can span{display:block}
+#can .big{font-size:clamp(30px,9vw,44px);margin:4px 0 8px}
+#secret{font-size:19px}
+#lid{position:absolute;inset:0;background:var(--red);color:#fff;display:grid!important;place-items:center;align-content:center;gap:6px;padding:16px 16px 40px;transition:transform .22s ease-out}
+#lid::before{content:"";position:absolute;inset:12px 12px 38px;border:3px solid #f7c325;border-radius:14px}
+#lid::after{content:"";position:absolute;inset:auto 0 0;height:28px;background:linear-gradient(#8d9aa3,#f4f6f7 35%,#a9b4bb 70%,#6d7a83)}
+#lid svg{width:190px;max-width:70%}
+#can.open #lid{transform:translateY(calc(-100% + 28px))}
+ol{margin:0;padding-left:1.3em}li+li{margin-top:6px}ul li+li{margin:0}
+.word{color:var(--fish);text-align:center;margin-bottom:14px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<noscript>Este jogo precisa de JavaScript.</noscript>
+<script>
+{
+// palavra:dica. A dica é vaga de propósito: ajuda a disfarçar sem denunciar a palavra.
+const WORDS = `Farol:costa|Praia:verão|Piscina:cloro|Guarda-chuva:varanda|Bicicleta:equilíbrio|Avião:altura|Comboio:janela|Elétrico:cidade|Submarino:pressão|Ambulância:pressa|Trator:lama|Mota:vento|Foguetão:contagem|Autocarro:espera|Táxi:conversa|Elevador:silêncio
+Pastel de nata:canela|Francesinha:molho|Bacalhau:Natal|Sardinha:junho|Pizza:partilhar|Sushi:arroz|Hambúrguer:mãos|Gelado:derreter|Chocolate:tentação|Pipocas:barulho|Café:manhã|Vinho:brinde|Cerveja:espuma|Queijo:cheiro|Presunto:fatias|Ovo:frágil|Melancia:sementes|Ananás:coroa|Limão:careta|Castanhas:outono|Mel:doce|Alho:hálito|Caracóis:palito|Bolo-rei:janeiro|Caldo verde:arraial|Azeite:regar|Pão:migalhas
+Gato:independência|Cão:lealdade|Galinha:madrugada|Vaca:pasto|Cavalo:corrida|Elefante:memória|Girafa:esticar|Leão:juba|Pinguim:elegância|Golfinho:saltos|Tubarão:medo|Polvo:abraço|Papagaio:repetir|Coruja:noite|Morcego:gruta|Abelha:trabalho|Mosquito:irritante|Borboleta:transformação|Tartaruga:paciência|Crocodilo:lágrimas|Camelo:sede|Macaco:imitar|Raposa:manha|Aranha:canto|Ouriço:defesa
+Hospital:corredor|Escola:campainha|Biblioteca:sussurro|Museu:não tocar|Cinema:escuro|Igreja:sino|Castelo:muralha|Prisão:tempo|Supermercado:filas|Farmácia:cruz|Aeroporto:despedida|Hotel:chave|Circo:tenda|Jardim zoológico:visita|Ginásio:promessa|Deserto:miragem|Vulcão:adormecido|Ilha:isolamento|Montanha:esforço|Floresta:perder-se|Cemitério:flores|Casino:sorte|Discoteca:luzes|Quinta:animais|Ponte:atravessar
+Bombeiro:coragem|Polícia:farda|Médico:bata|Dentista:barulho|Professor:paciência|Cozinheiro:temperatura|Carteiro:porta|Astronauta:flutuar|Palhaço:nariz|Mágico:truque|Pirata:tesouro|Detetive:pistas|Juiz:martelo|Pescador:espera|Padeiro:cedo|Cabeleireiro:espelho|Árbitro:insultos|Rei:herança|Ladrão:luvas|Noiva:branco|Fantasma:lençol|Vampiro:convite|Sereia:canto|Dragão:guardião|Pai Natal:barriga
+Espelho:verdade|Relógio:atraso|Telemóvel:bateria|Televisão:sofá|Frigorífico:luz|Micro-ondas:rapidez|Máquina de lavar:meias|Aspirador:pó|Tesoura:cortar|Martelo:dedo|Agulha:palheiro|Vela:aniversário|Chave:esquecer|Óculos:nariz|Carteira:bolso|Mochila:costas|Almofada:sonho|Cama:preguiça|Escova de dentes:rotina|Sabonete:escorregar|Papel higiénico:pânico|Mapa:direção|Bússola:norte|Escada:azar|Balão:festa|Dado:acaso|Binóculos:longe|Microfone:voz|Fotografia:recordação|Passaporte:carimbo
+Futebol:onze|Ténis:rede|Surf:prancha|Xadrez:estratégia|Boxe:cantos|Golfe:relva|Maratona:quilómetros|Karaté:cinto|Natação:touca|Basquetebol:altura|Esqui:descida|Pesca:silêncio|Campismo:mosquitos|Escondidas:contar|Karaoke:vergonha
+Guitarra:cordas|Piano:teclas|Bateria:vizinhos|Violino:queixo|Fado:saudade|Ópera:agudos
+Chuva:cheiro|Neve:silêncio|Trovoada:contar segundos|Arco-íris:pote|Lua:fases|Sol:queimar|Eclipse:óculos|Nevoeiro:condução|Terramoto:mesa
+Natal:família|Carnaval:máscara|Casamento:promessa|Aniversário:idade|Passagem de ano:passas|Santos Populares:manjerico|Férias:malas|Exame:nervos|Tatuagem:arrependimento|Ressaca:água|Sesta:tarde|Mentira:pernas|Segredo:ouvido|Beijo:olhos|Pesadelo:suor`
+  .split(/[|\n]/).map(x => x.trim().split(':'));
+
+const app = document.getElementById('app'), $ = i => document.getElementById(i), KEY = 'impostor-v1', MAX = 20;
+let S = {names:[], imp:1, hint:true, used:[], game:null}, msg = '', timer;
+
+const rnd = n => { // inteiro uniforme em 0..n-1
+  const a = new Uint32Array(1), top = Math.floor(2**32 / n) * n;
+  do crypto.getRandomValues(a); while (a[0] >= top);
+  return a[0] % n;
+};
+const esc = s => s.replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const same = (a, b) => a.toLocaleLowerCase('pt') === b.toLocaleLowerCase('pt');
+const maxImp = () => Math.max(1, Math.floor((S.names.length - 1) / 2));
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)) } catch {} };
+
+const GRAD = `<linearGradient id="g" x2="0" y2="48" gradientUnits="userSpaceOnUse"><stop offset=".16" stop-color="#2f5f86"/><stop offset=".3" stop-color="#7fa6bf"/><stop offset=".46" stop-color="#dfeaf0"/><stop offset=".78" stop-color="#fff"/><stop offset="1" stop-color="#c3d2da"/></linearGradient>`;
+const DISGUISE = `<g fill="none" stroke="#1c1b2e" stroke-width="3"><circle cx="27" cy="19" r="10" fill="#fff" fill-opacity=".5"/><path d="M37 18h17"/></g><circle cx="27" cy="19" r="3.5" fill="#1c1b2e"/><path d="M17 17C5 18-2 25 3 31c4 4 12 2 15-2z" fill="#f2a48c"/><path d="M4 34c6-6 12-4 15-1 5-3 13-1 17 7-7-2-12 1-17-1-5 3-11 3-15-5z" fill="#1c1b2e"/>`;
+const EYE = `<circle cx="27" cy="19" r="6" fill="#fff"/><circle cx="26" cy="19" r="3.2" fill="#1c1b2e"/><path d="M4 28q8 4 14 1" fill="none" stroke="#1c1b2e" stroke-width="2" stroke-linecap="round"/>`;
+const fish = (name, o = {}) => `<li class="f ${o.cls||''}"><svg width="56" viewBox="0 0 56 48" aria-hidden="true"><defs>${GRAD}</defs><path d="M56 0C32 0 10 12 1 25c8 14 30 23 55 23z" fill="url(#g)"/><path d="M46 8q-9 16 0 33" fill="none" stroke="#5f8199" stroke-width="2"/>${o.imp ? DISGUISE : EYE}</svg><div><b>${esc(name)}</b>${o.x != null ? `<button type="button" data-x="${o.x}" aria-label="Remover ${esc(name)}">×</button>` : ''}</div><svg width="58" viewBox="0 0 58 48" aria-hidden="true"><path d="M0 0c16 1 28 9 36 18L56 3q-7 21 0 42L36 30C28 40 16 47 0 48z" fill="url(#g)"/></svg></li>`;
+
+function view(focus) {
+  clearTimeout(timer);
+  const g = S.game;
+  if (!g) setup(); else if (g.at < g.names.length) turn(g); else if (!g.done) talk(g); else result(g);
+  save();
+  if (focus) { scrollTo(0, 0); const h = app.querySelector('h1,h2'); h.tabIndex = -1; h.style.outline = 'none'; h.focus(); }
+}
+
+function setup() {
+  S.imp = Math.min(S.imp, maxImp());
+  const n = S.names.length, ghosts = Math.max(0, 4 - n), draft = $('name')?.value || '';
+  app.innerHTML = `<h1>Jogo do impostor</h1><p>Todos recebem a mesma palavra. Menos o impostor, que tem de disfarçar.</p>
+  <div class="setup"><section>
+    <form id="add"><input type="text" id="name" maxlength="60" placeholder="Nome do jogador" aria-label="Nome do jogador" autocomplete="off" autocapitalize="words" enterkeyhint="done"><button>Juntar</button></form>
+    <p id="msg" role="status">${esc(msg) || (n < 3 ? `Faltam ${3 - n} para jogar (mínimo 3).`.replace('Faltam 1', 'Falta 1') : `${n} jogadores na lata.`)}</p>
+    <div class="tin"><div class="in"><ul>${S.names.map((x, i) => fish(x, {x:i})).join('')}${fish('', {cls:'ghost'}).replace('<li', '<li aria-hidden="true"').repeat(ghosts)}</ul></div></div>
+  </section><section>
+    <div class="opt"><div><span class="lab">Impostores</span><small>${n < 5 ? 'A partir de 5 jogadores podem ser 2' : `Até ${maxImp()} com ${n} jogadores`}</small></div>
+      <div class="step"><button type="button" id="less" aria-label="Menos impostores" ${S.imp <= 1 ? 'disabled' : ''}>−</button><output>${S.imp}</output><button type="button" id="more" aria-label="Mais impostores" ${S.imp >= maxImp() ? 'disabled' : ''}>+</button></div></div>
+    <div class="opt"><label for="hint">Dica para o impostor<small>Uma pista vaga sobre a palavra</small></label><input type="checkbox" id="hint" ${S.hint ? 'checked' : ''}></div>
+    <button class="go" id="start" ${n < 3 ? 'disabled' : ''}>Criar palavra e começar</button>
+  </section></div>`;
+  $('name').value = draft;
+  $('add').onsubmit = e => {
+    e.preventDefault(); msg = '';
+    for (const raw of $('name').value.split(/[,;]/)) {
+      const x = raw.trim().replace(/\s+/g, ' ').slice(0, 20);
+      if (!x) continue;
+      if (S.names.some(y => same(x, y))) msg = `Já há alguém chamado ${x}.`;
+      else if (S.names.length >= MAX) msg = `A lata está cheia: máximo ${MAX}.`;
+      else S.names.push(x);
+    }
+    $('name').value = ''; view(); $('name').focus();
+  };
+  app.querySelectorAll('[data-x]').forEach(b => b.onclick = () => { msg = ''; S.names.splice(+b.dataset.x, 1); view(); $('name').focus({preventScroll:true}); });
+  const step = (id, d) => $(id).onclick = () => { S.imp += d; view(); ($(id).disabled ? $(d > 0 ? 'less' : 'more') : $(id)).focus(); };
+  step('less', -1); step('more', 1);
+  $('hint').onchange = e => { S.hint = e.target.checked; save(); };
+  $('start').onclick = deal;
+}
+
+function deal() {
+  msg = '';
+  let pool = WORDS.filter(w => !S.used.includes(w[0]));
+  if (!pool.length) { S.used = []; pool = WORDS; }
+  const [word, tip] = pool[rnd(pool.length)], names = [...S.names], left = names.map((_, i) => i), imps = [];
+  S.used.push(word);
+  while (imps.length < S.imp) imps.push(left.splice(rnd(left.length), 1)[0]);
+  S.game = {names, word, tip:S.hint ? tip : null, imps, at:0, seen:false, first:rnd(names.length), done:false};
+  view(true);
+}
+
+function quit() { S.game = null; view(true); }
+// Ações sem volta atrás pedem um segundo toque
+function twice(b, text, fn) {
+  let armed = false;
+  b.onclick = () => { if (armed) return fn(); const old = b.textContent; armed = true; b.textContent = text; timer = setTimeout(() => { armed = false; b.textContent = old; }, 3000); };
+}
+
+function turn(g) {
+  const who = g.names[g.at], next = g.names[g.at + 1];
+  app.innerHTML = `<div class="one"><div><h2>Passa o telemóvel a ${esc(who)}</h2><p>Mais ninguém pode espreitar. Jogador ${g.at + 1} de ${g.names.length}.</p></div>
+  <button type="button" id="can" class="tin" aria-label="Manter premido para abrir a lata de ${esc(who)}"><span class="in"><span id="secret" aria-live="polite"></span>
+    <span id="lid"><svg viewBox="0 0 190 60" aria-hidden="true"><path d="M150 30 186 8q-9 22 0 44zM4 32C30 4 110-2 156 30 110 62 30 60 4 32z" fill="#f7c325"/><circle cx="32" cy="27" r="6" fill="#8f1a10"/><path d="M52 14q-10 17 0 34M76 20q8 10 0 21M96 20q8 10 0 21M116 21q8 9 0 18" fill="none" stroke="#8f1a10" stroke-width="3"/></svg><span class="big">${esc(who)}</span><span>Mantém o dedo para abrir</span></span></span></button>
+  <button class="go" id="next" ${g.seen ? '' : 'disabled'}>${next ? `Já vi, passar a ${esc(next)}` : 'Já vi, começar o jogo'}</button>
+  <button class="link" id="quit">Cancelar ronda</button></div>`;
+  const can = $('can'), secret = $('secret');
+  let wipe;
+  const open = () => {
+    clearTimeout(wipe);
+    const many = g.imps.length > 1;
+    secret.innerHTML = g.imps.includes(g.at)
+      ? `<span class="big">${many ? 'És um dos impostores' : 'És o impostor'}</span><span>${g.tip ? `Dica: <b>${esc(g.tip)}</b>` : 'Ouve os outros e disfarça'}</span>`
+      : `<span>A palavra é</span><span class="big">${esc(g.word)}</span>`;
+    can.classList.add('open');
+    if (!g.seen) { g.seen = true; $('next').disabled = false; save(); }
+  };
+  // A palavra só existe na página enquanto a lata está aberta
+  const close = () => { can.classList.remove('open'); clearTimeout(wipe); wipe = setTimeout(() => secret.textContent = '', 230); };
+  shut = close;
+  can.onpointerdown = e => { if (e.button) return; try { can.setPointerCapture(e.pointerId) } catch {} open(); };
+  can.onpointerup = can.onpointercancel = can.onblur = close;
+  can.oncontextmenu = e => e.preventDefault();
+  can.onkeydown = e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); if (!e.repeat) open(); } };
+  can.onkeyup = close;
+  // Leitores de ecrã só enviam "click", sem premir: aí abre e fecha
+  can.onclick = e => { if (!e.detail && !e.pointerType) can.classList.contains('open') ? close() : open(); };
+  $('next').onclick = () => { g.at++; g.seen = false; view(true); };
+  twice($('quit'), 'Tocar outra vez para cancelar', quit);
+}
+let shut = () => {};
+addEventListener('blur', () => shut());
+document.addEventListener('visibilitychange', () => shut());
+
+function talk(g) {
+  const k = g.imps.length;
+  app.innerHTML = `<div class="one"><div><h2>Começa: ${esc(g.names[g.first])}</h2><p>${k > 1 ? `Há ${k} impostores` : 'Há 1 impostor'} nesta lata.</p></div>
+  <div class="tin"><div class="in"><ul>${g.names.map(x => fish(x, {cls:'wide'})).join('')}</ul></div></div>
+  <ol><li>À vez, cada um diz uma palavra ligada à secreta, sem a denunciar.</li><li>Quando houver suspeitas, votem todos ao mesmo tempo.</li><li>Impostor apanhado ainda ganha se adivinhar a palavra.</li></ol>
+  <button class="go" id="show">Revelar ${k > 1 ? 'os impostores' : 'o impostor'}</button><button class="link" id="quit">Cancelar ronda</button></div>`;
+  twice($('show'), 'Já votaram? Tocar para revelar', () => { g.done = true; view(true); });
+  twice($('quit'), 'Tocar outra vez para cancelar', quit);
+}
+
+function result(g) {
+  const who = g.imps.map(i => g.names[i]);
+  app.innerHTML = `<div class="one"><h2>${who.length > 1 ? 'Impostores' : 'Impostor'}: ${esc(new Intl.ListFormat('pt').format(who))}</h2>
+  <div class="tin"><div class="in"><div class="word">A palavra era<div class="big" style="font-size:34px">${esc(g.word)}</div></div><ul>${g.names.map((x, i) => fish(x, {cls:'wide', imp:g.imps.includes(i)})).join('')}</ul></div></div>
+  <button class="go" id="again">Nova palavra, mesmos jogadores</button><button class="link" id="quit">Mudar jogadores ou opções</button></div>`;
+  $('again').onclick = deal; $('quit').onclick = quit;
+}
+
+const start = d => {
+  if (!d?.names) try { d = JSON.parse(localStorage.getItem(KEY)) } catch {}
+  if (d?.names) S = {...S, ...d};
+  view();
+};
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => S);
+hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script>
+</body>
+</html>
