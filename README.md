@@ -1,11 +1,11 @@
 # Wormhole
 
-Corrida de carros vista de cima, com tiros e portais, para 2 a 4 jogadores, cada um no seu telemóvel. Corre no browser, sem instalar nada.
+Corrida de carros vista de cima, em circuitos fechados de 3 voltas, com alguns tiros e portais, para 2 a 4 jogadores, cada um no seu telemóvel. Corre no browser, sem instalar nada.
 
 ## Jogar
 
 1. Num telemóvel: **Convidar jogadores**. Nos outros (até 3): ler o QR code ou escrever o código e **Entrar na corrida**. Quem criou a sala carrega em **Começar**.
-2. Arrastar o dedo para conduzir. O carro acelera sozinho.
+2. Arrastar o dedo para conduzir. O carro acelera sozinho e foge para fora nas curvas: por dentro o caminho é mais curto, na relva perde-se velocidade.
 3. O botão redondo dispara. Depois de apanhar uma caixa **?**, usa o que saiu: míssil, mina, turbo ou escudo.
 4. Os portais em espiral saltam uma parte da pista. Há sempre um caixote à frente: rebenta-o a tiro.
 
@@ -20,7 +20,8 @@ Localmente: `python3 -m http.server`.
 
 Ao mudar ficheiros em `js/`, aumentar o `?v=` nos imports e no `index.html`, e o `VERSION` em `js/diag.js`, para os telemóveis não misturarem versões.
 
-- `js/world.js`: regras e pista. Cada telemóvel manda no seu carro e decide se foi atingido.
+- `js/track.js`: circuitos (pontos desenhados à mão em `LAYOUTS`) e o que há na pista.
+- `js/world.js`: regras da corrida. Cada telemóvel manda no seu carro e decide se foi atingido.
 - `js/net.js`: ligação direta em estrela, com quem cria a sala a retransmitir (WebRTC, com o servidor público do PeerJS só para os telemóveis se encontrarem).
 - `js/relay.js`: plano B. Se a ligação direta não abrir em 4 segundos, passa por servidores MQTT públicos (EMQX e HiveMQ). O canal é público: só lá podem passar dados do jogo.
 - `js/diag.js`: ecrã "Testar ligação", registo de eventos e relatório para depurar (sem IPs nem códigos de sala).

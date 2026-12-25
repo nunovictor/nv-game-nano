@@ -39,6 +39,7 @@ export const sfx = {
   portal: () => { tone(1400, 200, 0.5, 'sine', 0.4); tone(300, 1600, 0.6, 'sine', 0.3, 0.1); },
   toque: () => noise(0.1, 700, 0.4),
   vazio: () => tone(140, 120, 0.06, 'square', 0.12),
+  volta: () => [784, 1047].forEach((f, i) => tone(f, f, 0.14, 'square', 0.18, i * 0.1)),
   bip: () => tone(440, 440, 0.16, 'square', 0.22),
   partida: () => tone(880, 880, 0.5, 'square', 0.25),
   ganhou: () => [523, 659, 784, 1047, 784, 1047].forEach((f, i) => tone(f, f, 0.2, 'square', 0.2, i * 0.13)),

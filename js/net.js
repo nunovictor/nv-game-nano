@@ -1,9 +1,9 @@
 // Ligação direta entre telemóveis (WebRTC), em estrela: quem cria a sala é o 'a' e retransmite o que os outros mandam.
 // O servidor público do PeerJS só serve para se encontrarem.
-import { log, watch } from './diag.js?v=4';
-import { relayHost, relayJoin } from './relay.js?v=4';
+import { log, watch } from './diag.js?v=5';
+import { relayHost, relayJoin } from './relay.js?v=5';
 
-const PREFIX = 'nv-wormhole2-', ABC = 'BCDFGHJKLMNPRSTVXZ';
+const PREFIX = 'nv-wormhole3-', ABC = 'BCDFGHJKLMNPRSTVXZ';
 const GAME = ['s', 'shot', 'hit', 'gone', 'fin'];
 export const IDS = ['a', 'b', 'c', 'd'];
 const opts = () => window.__peerOptions || {};

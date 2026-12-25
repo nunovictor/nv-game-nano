@@ -1,9 +1,10 @@
-import { World, LEN } from './world.js?v=4';
-import { COLORS, NAMES, FX, button, drawView } from './draw.js?v=4';
-import { Net, cleanCode } from './net.js?v=4';
-import { VERSION, log, report, runTests } from './diag.js?v=4';
-import { relayTest } from './relay.js?v=4';
-import { sfx, unlock, mute, isMuted } from './sound.js?v=4';
+import { World } from './world.js?v=5';
+import { HW, LAYOUTS } from './track.js?v=5';
+import { COLORS, NAMES, FX, button, drawView } from './draw.js?v=5';
+import { Net, cleanCode } from './net.js?v=5';
+import { VERSION, log, report, runTests } from './diag.js?v=5';
+import { relayTest } from './relay.js?v=5';
+import { sfx, unlock, mute, isMuted } from './sound.js?v=5';
 
 const $ = id => document.getElementById(id);
 const cv = $('c'), g = cv.getContext('2d');
@@ -36,31 +37,35 @@ function layout() {
 addEventListener('resize', layout);
 
 // ---------- corrida ----------
-const near = q => views.some(v => Math.abs(v.p.y - q.y) < 900);
+const near = q => views.some(v => Math.abs(world.track.rel(v.p.y, q.y)) < 1300);
 const FLAME = ['#ff8a1f', '#ffd23f', '#f0433a', '#fff'];
 function onEvent(k, x, d) {
   const at = c => fx.burst(x.y, x.o, c);
   if (k === 'tiro') { if (near(x)) play(x.k); return; }
   if (k === 'dano') { at(FLAME); if (x.local && !x.bot && mode !== 'demo') navigator.vibrate?.(d === 'laser' ? 40 : 120); }
-  if (k === 'partiu') { x = { ...x, y: views[0] ? nearestY(x) : x.y }; fx.burst(x.y, x.o, x.k === 'transito' ? FLAME : ['#c78a50', '#8a5a34', '#e7b680']); }
+  if (k === 'partiu') at(['#c78a50', '#8a5a34', '#e7b680']);
+  if (k === 'volta') { if (views.some(v => v.p === x)) play('volta'); return; }
   if (k === 'portal') at(['#24d6c5', '#bafff4', '#fff']);
   if (k === 'bloqueio') at(['#7fe3ff', '#fff']);
   if (k === 'premio') at(['#ffd23f', '#fff']);
-  if (k === 'meta') { fx.burst(LEN, 0, COLORS, 60, 500); if (x.local && !x.bot) play('ganhou'); return; }
+  if (k === 'meta') { fx.burst(60, 0, COLORS, 60, 500); if (x.local && !x.bot) play('ganhou'); return; }
   const mine = views.some(v => v.p === x);
   if ((['premio', 'vazio', 'turbo', 'escudo', 'toque'].includes(k) && !mine) || !near(x)) return;
   play(k);
 }
-const nearestY = e => e.k === 'transito' ? e.y + 170 * (world.t - e.y / 500) : e.y;
 const play = k => mode !== 'demo' && sfx[k]?.();
 
+// Cada mensagem leva a corrida a que pertence: as que chegam atrasadas da anterior são ignoradas.
+const tell = x => net?.send({ ...x, r: world.track.seed });
 function begin(m, seed, players) {
   mode = m; ended = false; lastBeep = 4; fx = new FX();
-  world = new World(seed, players, { on: onEvent, send: x => net?.send(x) });
+  world = new World(seed, players, { on: onEvent, send: tell });
   layout(); toast('');
   if (m === 'demo') world.t = 0; else { show(null); wakeLock(); }
 }
-const seed = () => Math.floor(Math.random() * 1e9);
+let lastTrack = -1;
+/** Sorteia a corrida, sem repetir o circuito anterior. */
+const seed = () => { let s; do s = Math.floor(Math.random() * 1e9); while (s % LAYOUTS.length === lastTrack); lastTrack = s % LAYOUTS.length; return s; };
 const bots = () => [0.98, 0.95, 0.92].map((b, i) => ({ id: 'bcd'[i], local: true, bot: b, color: others(myColor)[i] }));
 function demo() { begin('demo', seed(), [{ id: 'a', local: true, bot: 0.95, color: myColor }, ...bots()]); }
 function local(m) {
@@ -150,7 +155,7 @@ function connect() {
       } else if (m.t === 'start' && !n.isHost) online(m);
       else if (m.t === 'saiu' && !n.isHost) { if (mode === 'rede') world.remove(m.id); }
       else if (m.t === 'cheia') fail('A sala já está cheia: jogam 4 no máximo.');
-      else if (mode === 'rede') world.recv(m);
+      else if (mode === 'rede' && m.r === world.track.seed) world.recv(m);
     },
     close(id) {
       if (net !== n) return;
@@ -271,7 +276,7 @@ function frame(now) {
   const n = Math.ceil(dt / 0.0167); for (let i = 0; i < n; i++) world.step(dt / n);
   for (const p of world.players) {
     if (p.turbo > 0) fx.puff(p.y - 45, p.o, '#ffb11a', 8);
-    else if (p.v > 80 && Math.abs(p.o) > world.track.hw(p.y) + 4) fx.puff(p.y - 30, p.o, 'rgba(255,255,255,.7)', 7);
+    else if (p.v > 80 && Math.abs(p.o) > HW + 8) fx.puff(p.y - 30, p.o, 'rgba(255,255,255,.7)', 7);
   }
   for (const s of world.shots) if (s.k === 'missil') fx.puff(s.y - 20 * (s.dir || 1), s.o, '#fff', 6);
   fx.step(dt);
@@ -279,13 +284,13 @@ function frame(now) {
     const c = Math.ceil(-world.t); if (c < lastBeep && c >= 0) { lastBeep = c; play(c ? 'bip' : 'partida'); }
   }
   if (mode === 'rede') {
-    if (now - lastSend > (world.players.length > 2 ? 48 : 33)) { lastSend = now; net.send(world.state(views[0].p)); }
+    if (now - lastSend > (world.players.length > 2 ? 48 : 33)) { lastSend = now; tell(world.state(views[0].p)); }
     const peers = net.isHost ? world.rivals(views[0].p).map(p => p.id) : ['a'], slow = peers.filter(id => net.quiet(id) > 2000);
     for (const id of slow) if (net?.quiet(id) > 15000) net.drop(id);
     if (mode !== 'rede') return;
     if (!ended) toast(slow.length ? 'Ligação fraca, à espera…' : '');
   }
-  for (const v of views) drawView(g, world, v.p, v, fx, { hud: mode !== 'demo' });
+  for (const v of views) drawView(g, world, v.p, v, fx, { hud: mode !== 'demo', dt });
   if (mode === 'mesmo') { g.fillStyle = '#1d2233'; g.fillRect(0, H / 2 - 3, W, 6); }
   if (world.done && !ended) { if (mode === 'demo') demo(); else finish(); }
 }
