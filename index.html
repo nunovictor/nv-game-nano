@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="pt-PT">
+<head>
+<meta charset="utf-8">
+<title>Wormhole</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="description" content="Corrida de carros com tiros e portais, para dois jogadores em dois telemóveis.">
+<meta name="theme-color" content="#1d2233">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<style>
+@font-face{font-family:"Lilita One";src:url(vendor/lilita-one-latin-400-normal.woff2) format("woff2");font-display:block}
+:root{--ink:#1d2233;--sol:#ffd23f;--verm:#f0433a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--ink);color:var(--ink);font:17px/1.4 system-ui,sans-serif;overscroll-behavior:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none}
+#margens{position:fixed;visibility:hidden;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+.tela{position:fixed;inset:0;overflow:auto;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:12px;padding:calc(20px + env(safe-area-inset-top)) 20px calc(20px + env(safe-area-inset-bottom))}
+.tela>*{width:100%;max-width:400px;flex:none}
+h1,h2,button,#codigo,#campo{font-family:"Lilita One",system-ui,sans-serif;font-weight:400}
+h1{margin:0 0 auto;padding-top:3vh;text-align:center;font-size:min(19vw,84px);line-height:1;color:var(--sol);-webkit-text-stroke:12px var(--ink);paint-order:stroke fill}
+h2{margin:0;font-size:34px;line-height:1.05;text-align:center}
+p{margin:0;text-align:center}
+button{border:0;border-radius:18px;min-height:52px;padding:12px 18px;font-size:21px;color:var(--ink);background:#fff;box-shadow:0 5px 0 var(--ink);cursor:pointer;touch-action:manipulation}
+button:active{transform:translateY(4px);box-shadow:0 1px 0 var(--ink)}
+button:disabled{opacity:.6}
+button:focus-visible,input:focus-visible{outline:4px solid #1f8fff;outline-offset:3px}
+.forte{background:var(--sol);font-size:26px;min-height:66px}
+.par{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.par button{font-size:18px;line-height:1.15}
+.leve{background:none;box-shadow:none;min-height:44px;font-size:18px;padding:8px}
+.cartao{background:#fff;border-radius:28px;padding:22px;display:grid;gap:16px;box-shadow:0 7px 0 var(--ink);margin:auto}
+#cores{display:flex;justify-content:center;gap:12px}
+#cores button{width:46px;min-height:46px;padding:0;border-radius:50%;border:4px solid var(--ink);box-shadow:none}
+#cores button[aria-pressed=true]{border-color:#fff;outline:4px solid var(--ink);outline-offset:0}
+#som{align-self:center;width:auto;color:#fff;text-shadow:0 0 5px var(--ink),0 0 5px var(--ink),0 0 5px var(--ink)}
+#qr{width:min(100%,28vh,240px);aspect-ratio:1;margin:auto}#qr svg{width:100%;height:100%;display:block}
+#codigo,#campo{font-size:54px;letter-spacing:.14em;text-indent:.14em;line-height:1;text-align:center}
+#campo{width:100%;border:4px solid var(--ink);border-radius:18px;padding:12px 0;text-transform:uppercase;color:var(--ink);background:#fff;user-select:text;-webkit-user-select:text}
+#fCodigo{display:grid;gap:16px}
+#rPlacar{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#rPlacar div{display:grid;justify-items:center;border-radius:18px;padding:12px;color:#fff;text-shadow:0 1px 3px rgba(29,34,51,.9)}
+#rPlacar b{font:400 60px/1 "Lilita One",system-ui}#rPlacar span{font-size:18px;font-weight:700}#rPlacar small{font-size:15px}
+#sair{position:fixed;z-index:3;left:8px;top:calc(8px + env(safe-area-inset-top));width:44px;min-height:44px;padding:0;border-radius:50%;font-size:22px;box-shadow:none;opacity:.85}
+.dividido #sair{top:50%;margin-top:-22px;left:50%;margin-left:-22px}
+#aviso{position:fixed;left:50%;top:22%;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:14px;padding:10px 16px;white-space:nowrap;pointer-events:none}
+@media(max-height:620px){.cartao{padding:16px;gap:9px}h2{font-size:27px}#codigo{font-size:44px}}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas><div id="margens"></div>
+
+<main class="tela" id="inicio" hidden>
+  <h1>Wormhole</h1>
+  <div id="cores" role="group" aria-label="Cor do teu carro"></div>
+  <button class="forte" id="criar">Convidar jogador</button>
+  <button id="entrar">Tenho um código</button>
+  <div class="par"><button id="mesmo">Dois no mesmo telemóvel</button><button id="cpu">Treinar contra o robô</button></div>
+  <button class="leve" id="som" aria-pressed="true">Som ligado</button>
+</main>
+
+<section class="tela" id="convite" hidden><div class="cartao">
+  <h2>Lê com o outro telemóvel</h2>
+  <div id="qr"></div>
+  <p>ou escreve lá este código</p>
+  <div id="codigo">····</div>
+  <button class="forte" id="partilhar">Enviar convite</button>
+  <p>A corrida começa quando o outro entrar.</p>
+  <button class="leve" data-volta>Voltar</button>
+</div></section>
+
+<section class="tela" id="entrada" hidden><div class="cartao">
+  <h2>Código da sala</h2>
+  <form id="fCodigo"><input id="campo" aria-label="Código da sala" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false">
+  <button class="forte" id="ir" disabled>Entrar</button></form>
+  <button class="leve" data-volta>Voltar</button>
+</div></section>
+
+<section class="tela" id="aligar" hidden><div class="cartao">
+  <h2>A ligar…</h2><p>À procura do outro telemóvel.</p><button class="leve" data-volta>Cancelar</button>
+</div></section>
+
+<section class="tela" id="erro" hidden><div class="cartao">
+  <h2>Não deu</h2><p id="eTexto"></p><button class="forte" data-volta>Voltar ao início</button>
+</div></section>
+
+<section class="tela" id="resultado" hidden><div class="cartao">
+  <h2 id="rTitulo"></h2><div id="rPlacar"></div>
+  <button class="forte" id="outra">Outra corrida</button><button class="leve" data-volta>Sair</button>
+</div></section>
+
+<button id="sair" aria-label="Sair da corrida" hidden>✕</button>
+<div id="aviso" role="status" hidden></div>
+<script src="vendor/peerjs.min.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>
